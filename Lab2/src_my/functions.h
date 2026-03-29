@@ -1,5 +1,5 @@
 /*__________________________________________________________________________________
-|       Disciplina de Sistemas Embarcados - 2023-2
+|       Disciplina de Sistemas Embarcados - 2026-1
 |       Prof. Douglas Renaux
 | __________________________________________________________________________________
 |
@@ -8,21 +8,22 @@
 */
 
 /**
- * @file     template.h
- * @author   insert authors names here
- * @brief    This header file...
- * @version  V2 -for 2023-2 semester
- * @date     Sep, 2023
+ * @file     functions.h
+ * @author   André Augustin e Julia Torres
+ * @brief    Solution to Lab 2 ELEW32 - UTFPR. \n
+ * @version  V1 -for 2026-1 semester
+ * @date     March, 2026
  ******************************************************************************/
 
-#ifndef _FUNCTIONS_H_
-#define _FUNCTIONS_H_
+#ifndef _FUNCTIONS_
+#define _FUNCTIONS_
 /*------------------------------------------------------------------------------
  *
  *      File includes
  *
  *------------------------------------------------------------------------------*/
 #include <stdint.h>
+#include <stdbool.h>
 
 
 /*------------------------------------------------------------------------------
@@ -36,15 +37,16 @@
  *      Classes
  *
  *------------------------------------------------------------------------------*/
-  void ConfigureUART(void);
-	void GPIOJ_Handler(void);
-	void SysTick_Handler(void);
-	void apagaLeds(void);
-	void Jogo(void);
+
 /*------------------------------------------------------------------------------
  *
  *      Gloval vars declarations
  *
  *------------------------------------------------------------------------------*/
+ 
+ extern volatile uint32_t relogio;
+ extern volatile bool start;
+ 
+ 
 #endif 
 

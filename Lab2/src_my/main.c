@@ -1,9 +1,9 @@
 /*__________________________________________________________________________________
-|       Disciplina de Sistemas Embarcados - 2023-2
+|       Disciplina de Sistemas Embarcados - 2026-1
 |       Prof. Douglas Renaux
 | __________________________________________________________________________________
 |
-|		Lab x
+|		Lab 2
 | __________________________________________________________________________________
 */
 
@@ -54,9 +54,8 @@
  *------------------------------------------------------------------------------*/
 
 uint32_t g_ui32SysClock; //igual no WatchDog; contador de clocks
-volatile uint32_t timer = 0;
-volatile uint32_t user_timer = 0;
-volatile bool botao_pressionado = 0;
+// volatile uint32_t timer = 0; // André: deixei comentado pq podemos utilizar as variáveis do functions.c, já que são globais
+// volatile bool flag_start = 0; // André: leia o comentário de cima
 
 /*------------------------------------------------------------------------------
  *
@@ -69,7 +68,20 @@ volatile bool botao_pressionado = 0;
  *      Functions
  *
  *------------------------------------------------------------------------------*/
+ //void SysTick_Handler(void);
  void funcaoJogo(void);
+ 
+ void ConfigureUART(void)
+ {
+	 SysCtlPeripheralEnable(SYSCTL_PERIPH_GPIOA);
+	 SysCtlPeripheralEnable(SYSCTL_PERIPH_UART0);
+	 GPIOPinConfigure(GPIO_PA0_U0RX);
+	 GPIOPinConfigure(GPIO_PA1_U0TX);
+	 GPIOPinTypeUART(GPIO_PORTA_BASE, GPIO_PIN_0);
+	 GPIOPinTypeUART(GPIO_PORTA_BASE, GPIO_PIN_1);
+	 UARTStdioConfig(0, 115200, g_ui32SysClock);
+ }
+ 
  
 /**
  * Main function.
@@ -82,9 +94,8 @@ int main( )
 	//inicialização do clock:
 	  g_ui32SysClock  = MAP_SysCtlClockFreqSet((SYSCTL_XTAL_25MHZ |
 																							SYSCTL_OSC_MAIN |
-                                              SYSCTL_USE_PLL |
-                                              SYSCTL_CFG_VCO_240), 120000000);
-	
+                                             SYSCTL_USE_PLL |
+                                             SYSCTL_CFG_VCO_240), 120000000);
 	//configura o SysTick para basear o tempo em 1ms:
 	MAP_SysTickPeriodSet(g_ui32SysClock/1000); 
 	
@@ -94,26 +105,20 @@ int main( )
 	
 	//ENABLE dos periféricos (gpio e uart)
 	SysCtlPeripheralEnable(SYSCTL_PERIPH_GPION); // leds d1´-d4: enable
-	//GPIOPinTypeGPIOOutput(GPIO_PORTN_BASE, GPIO_PIN_0);
+	GPIOPinTypeGPIOOutput(GPIO_PORTN_BASE, GPIO_PIN_0);
 	GPIOPinTypeGPIOOutput(GPIO_PORTN_BASE, GPIO_PIN_1);
-	
-	//enable sw2:
-	MAP_SysCtlPeripheralEnable(SYSCTL_PERIPH_GPIOJ);
-	while(!MAP_SysCtlPeripheralReady(SYSCTL_PERIPH_GPIOJ));
-
-	// configurar pino J como sendo de ENTRADA
-	MAP_GPIOPinTypeGPIOInput(GPIO_PORTJ_BASE, GPIO_PIN_1);
-	MAP_GPIOPadConfigSet(GPIO_PORTJ_BASE, GPIO_PIN_1, GPIO_STRENGTH_8MA, GPIO_PIN_TYPE_STD_WPU);
-
-	//setando o tipo de desparo do pressionamento do botão : borda de descida
-	MAP_GPIOIntTypeSet(GPIO_PORTJ_BASE, GPIO_PIN_1, GPIO_FALLING_EDGE);
-
-	//habilitando interrupções na porta j e no controlador de interrupções (NVIC)
-	MAP_GPIOIntEnable(GPIO_PORTJ_BASE, GPIO_INT_PIN_0 | GPIO_INT_PIN_1);
-	MAP_IntEnable(INT_GPIOJ);
 
 	//ENABLE dos botões
-//	ButtonsInit();
+	ButtonsInit();
+	
+	// Configura o gatilho da interrupção do botão SW1 para a borda de descida
+	GPIOIntTypeSet(GPIO_PORTJ_BASE, GPIO_PIN_0, GPIO_FALLING_EDGE);
+	
+	// Habilitar a interrupção especificamente para o Pino 0 da Porta J
+	GPIOIntEnable(GPIO_PORTJ_BASE, GPIO_PIN_0);
+	
+	// Habilita a interrupção da Porta J no controlador princiapl (NVIC) do processador
+	IntEnable(INT_GPIOJ);
 	
 	//ENABLE e configuração UART
 	ConfigureUART();
@@ -121,10 +126,43 @@ int main( )
 	//habilita interrupções:
 	IntMasterEnable();
 	
-	
-	while(1){
+	while(1)
+	{
+		// Apaga o led1 e espera um tempo
+		GPIOPinWrite(GPIO_PORTN_BASE, GPIO_PIN_0, 0);
+
+		// Dar um atraso de 2 a 3 segundos:
+		SysCtlDelay(g_ui32SysClock);
 		
-		Jogo();
+		// Limpa a memória do hardware
+		GPIOIntClear(GPIO_PORTJ_BASE, GPIO_PIN_0);
+		start = false;
+		
+		// Zera o cronometro
+		relogio = 0;
+		// Acende o led:
+		GPIOPinWrite(GPIO_PORTN_BASE, GPIO_PIN_0, GPIO_PIN_0); 
+		
+		// Aqui ficamos esperando até a interrupção mudar o valor da flag
+		while(!start && relogio < 3000)
+		{} // Só fique esperando
+		
+		if(relogio >= 3000)
+			UARTprintf("Tempo esgotado!\n\n");
+		else
+		{
+			uint32_t ciclos_clock = relogio * 120000;
+			UARTprintf("Tempo de reacao: %d ms | Clicos de clock: %u\n\n", relogio, ciclos_clock);
+		}
+			
+		
+		// start = false;
+			
+			// Pro resultado ter um tempo na tela:
+		SysCtlDelay(g_ui32SysClock/3);
+		
 	}
     return 0;
 }
+
+
