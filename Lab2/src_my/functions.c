@@ -1,5 +1,5 @@
 /*__________________________________________________________________________________
-|       Disciplina de Sistemas Embarcados - 2023-2
+|       Disciplina de Sistemas Embarcados - 2026-1
 |       Prof. Douglas Renaux
 | __________________________________________________________________________________
 |
@@ -8,7 +8,7 @@
 */
 
 /**
- * @file     functions.c
+ * @file     main.c
  * @author   André Augustin e Julia Torres
  * @brief    Solution to Lab 2 ELEW32 - UTFPR. \n 
  *           ...
@@ -39,7 +39,6 @@
 #include "drivers/buttons.h"
 #include "utils/uartstdio.h"
 #include "driverlib/timer.h"
-#include "functions.h"
 
 
 /*------------------------------------------------------------------------------
@@ -54,10 +53,9 @@
  *
  *------------------------------------------------------------------------------*/
 //variáveis globais que podem ser alteradas via interrupção
-extern uint32_t g_ui32SysClock;
-extern uint32_t timer;
-extern uint32_t user_timer;
-extern bool botao_pressionado;
+volatile uint32_t relogio = 0;
+volatile bool start = 0;
+
 /*------------------------------------------------------------------------------
  *
  *      File scope vars (static)
@@ -69,63 +67,16 @@ extern bool botao_pressionado;
  *      Functions
  *
  *------------------------------------------------------------------------------*/
-  void ConfigureUART(void){
-	 SysCtlPeripheralEnable(SYSCTL_PERIPH_GPIOA);
-	 SysCtlPeripheralEnable(SYSCTL_PERIPH_UART0);
-	 GPIOPinConfigure(GPIO_PA0_U0RX);
-	 GPIOPinConfigure(GPIO_PA1_U0TX);
-	 GPIOPinTypeUART(GPIO_PORTA_BASE, GPIO_PIN_0);
-	 GPIOPinTypeUART(GPIO_PORTA_BASE, GPIO_PIN_1);
-	 UARTStdioConfig(0, 115200, g_ui32SysClock);
- }
-	
-void SysTick_Handler(void){
-		timer++; //em ms
+void SysTick_Handler(void)
+{
+	// A cada 1 milissegundo o processador pula pra cá, soma 1 e volta
+	relogio++;
 }
 
-//HANDLER SW2:
-void GPIOJ_Handler(void){ //Mesmo nome da função de interrupção do arquivo de system-TM4C129.c 
-	//mapeia qual pino causou a interrupção:
-	uint32_t pin =  MAP_GPIOIntStatus(GPIO_PORTJ_BASE, true);
-	
-	//ack (limpa interrupção):
-	MAP_GPIOIntClear(GPIO_PORTJ_BASE, pin);
-	
-	if(pin & GPIO_PIN_1){
-		botao_pressionado = true;
-		user_timer = timer;
-		UARTprintf(" tempo de resposta: %d ms\n", timer);
-		apagaLeds();
-	}
+void GPIOJ_Handler(void)
+{
+	//	Limpar a flag de interrupção
+	GPIOIntClear(GPIO_PORTJ_BASE, GPIO_PIN_0);
+	start = true; // Acionar a flag pra avisar que o botão foi pressionado
 }
-
-void apagaLeds(){
-		//GPIOPinWrite(GPIO_PORTN_BASE, GPIO_PIN_0, 0);
-		GPIOPinWrite(GPIO_PORTN_BASE, GPIO_PIN_1, 0);
-}
- 
-void Jogo(void) {
-	
-	if(timer == 0) 
-		UARTprintf("Jogo iniciado!! \n");
-
-	if(botao_pressionado) return;
-	
-	if(timer <= 1000){
-		//acende leds
-	  //GPIOPinWrite(GPIO_PORTN_BASE, GPIO_PIN_0, GPIO_PIN_0);
-		GPIOPinWrite(GPIO_PORTN_BASE, GPIO_PIN_1, GPIO_PIN_1);
-	}
-	else{
-			if(timer >= 3000){
-				UARTprintf("acabou o tempo!!\n");
-			}
-			
-		apagaLeds();
-	}
-		
-}
-
-
-
  
