@@ -1,13 +1,13 @@
-   PRESERVE8       ; Diz que a pilha est√° alinhada em 8 bytes (boa pr√°tica exigida pela AAPCS)
-    THUMB           ; Usa o conjunto de instru√ß√µes Thumb-2 do Cortex-M4 
+	PRESERVE8       ; Diz que a pilha est· alinhada em 8 bytes (boa pr·tica exigida pela AAPCS)
+	THUMB           ; Usa o conjunto de instruÁıes Thumb-2 do Cortex-M4 
     
-    AREA |.text|, CODE, READONLY, ALIGN=3
+	AREA |.text|, CODE, READONLY, ALIGN=3
     
-    EXPORT EightBitHistogram  ; Torna o label p√∫blico para o C conseguir enxergar 
+	EXPORT EightBitHistogram  ; Torna o label p˙blico para o C conseguir enxergar 
 
-EightBitHistogram PROC        ; In√≠cio da fun√ß√£o 
+EightBitHistogram PROC        ; InÌcio da funÁ„o 
     
-    PUSH {R4-R11} ; Pra n√£o zoar tudo, vamos empilhar esses REGs para construir a fun√ß√£o
+    PUSH {R4-R11} ; Pra n„o zoar tudo, vamos empilhar esses REGs para construir a funÁ„o
     ; ----------------------------------------------------
     ; R0 = width
     ; R1 = height
@@ -37,11 +37,11 @@ EightBitHistogram PROC        ; In√≠cio da fun√ß√£o
     MOV R5,#0   ; nosso contador i
     MOV R6,#256 ; tamanho do vetor
     MOV R7,#0   ; vamos usar o R7 para estar zerando o vetor p_histogram 
-    MOV R8, R3  ; vamos fazer uma copia do ponteiro para n√£o perdemos o valor inicial
+    MOV R8, R3  ; vamos fazer uma copia do ponteiro para n„o perdemos o valor inicial
 
-loop_zerar_vetor:
+loop_zerar_vetor
 
-    STRH R7, [R8], #2    ; como √© um vetor de 16 bits, temos que ir de 2 em 2 (bytes). N√£o podemos esquecer aquele "H"
+    STRH R7, [R8], #2    ; como È um vetor de 16 bits, temos que ir de 2 em 2 (bytes). N„o podemos esquecer aquele "H"
     ADD R5, R5,#1        ; i++
     CMP R6, R5           ; 256 - i 
 
@@ -58,16 +58,16 @@ loop_zerar_vetor:
 
     MOV R5,#0           ; nosso contador i
 
-loop_histograma:
+loop_histograma
 
 
     LDRB R10, [R2],#1   ; salvamos em R10 o valor de p_image[i]
 
     ; agora vamos jogar o p_histogram (R3) pro lugar certo:
-    ; LDRH l√™ 16 bits do p_histogram. 
-    ; [R3, R10, LSL #1] = R3 + (R10 * 2)      (R3 n√£o √© alterado)
+    ; LDRH lÍ 16 bits do p_histogram. 
+    ; [R3, R10, LSL #1] = R3 + (R10 * 2)      (R3 n„o È alterado)
 
-    LDRH R11, [R3, R10, LSL #1] ; instru√ß√£o que o prof. ensinou hoje
+    LDRH R11, [R3, R10, LSL #1] ; instruÁ„o que o prof. ensinou hoje
     ADD R11, R11,#1             ; agora fizemos "p_histogram[x] = p_histogram[x] + 1"
     STRH R11, [R3,R10,LSL #1]   ; escrevemos no lugar certo isso
 
@@ -81,12 +81,12 @@ loop_histograma:
 
     B fim
 
-erro_tamanho:
+erro_tamanho
     MOV R0, #0
 
-fim:
+fim
     ; ----------------------------------------------------
-    ; FIM DO SEU C√ìDIGO
+    ; FIM DO SEU C”DIGO
     ; O valor de retorno (image_size ou 0) DEVE estar em R0
     ; ----------------------------------------------------
     
