@@ -4,53 +4,64 @@
 **Autores:** André Augustin e Julia Torres
 **Versão:** 05/04/2026
 
+---
+
 ## 1. Introdução
-	Este relatório refere-se ao laboratório 3, que previa o desenvolvimento de uma sub-rotina de processamento de imagens de baixo nível para o microcontrolador TM4C1294 
+Este relatório refere-se ao laboratório 3, que previa o desenvolvimento de uma sub-rotina de processamento de imagens de baixo nível para o microcontrolador TM4C1294 
 (Cortex-M4). As especificações da tarefa eram a implementação de uma função em Assembly ARM que calculasse o histograma de frequência de cores de uma imagem de 8 bits
 (com o arquivo das imagens para análise disponibilizados previamente pelo professor). O objetivo principal deste laboratório foi o foco na aprendizagem de integração de 
 linguagens (C++ e Assembly), medição de performance via ciclos de clock (dwt) e, principalmente, alinhamento de memória, o principal desafio para os autores durante o
 desenvolvimento do projeto.
 
 ## 2. Planejamento das fases do processo de desenvolvimento
-	Para a resolução deste laboratório, seguiu-se a seguinte sequência de etapas:
-	Análise de requisitos: Criação de um histograma que representasse as frequências das colorações (de pixels) de uma imagem enviada por parâmetro;  função de análise]
+
+Para a resolução deste laboratório, seguiu-se a seguinte sequência de etapas:
+
+Análise de requisitos: Criação de um histograma que representasse as frequências das colorações (de pixels) de uma imagem enviada por parâmetro;  função de análise]
 da imagem e preenchimento do histograma deveria ser feita em Assembly.
-	Configuração do ambiente: Fizemos a preparação do projeto no Keil uVision com suporte a C++ e Assembly (ARM Compiler 6, Debugger Stellaris ICDI)
-	Desenvolvimento do protótipo em C++: Desenvolvemos, primeiramente, a função em C++, para depois passá-la para Assembly. Durante o desenvolvimento do protótipo, 
+
+Configuração do ambiente: Fizemos a preparação do projeto no Keil uVision com suporte a C++ e Assembly (ARM Compiler 6, Debugger Stellaris ICDI)
+
+Desenvolvimento do protótipo em C++: Desenvolvemos, primeiramente, a função em C++, para depois passá-la para Assembly. Durante o desenvolvimento do protótipo, 
 identificamos alguns pontos que necessitavam nossa atenção, especialmente em relação ao alinhamento de memória, que era diferente para os vetores com os quais estávamos 
 trabalhando (8 bits para pixels, 16 bits para histograma), de modo que a iteração de um sobre o outro precisou ser adaptada.
-	Implementação em Assembly: Dividimos em duas etapas: primeiro a escrita da rotina de zeragem do histograma e depois o loop de contagem de pixels. Transpomos também 
+
+Implementação em Assembly: Dividimos em duas etapas: primeiro a escrita da rotina de zeragem do histograma e depois o loop de contagem de pixels. Transpomos também 
 para o assembly as modificações de acesso à memória dos vetores de acordo com o espaçamento de memória cada um (utilizamos algumas diretivas do assembly terminadas em H, 
 half-word, outras em B, direcionadas a 1 byte; )
-	Depuração e Teste: Validação dos resultados na Watch Window – como os valores do tamanho da imagem e tempo de execução.
-	Medição de Performance: Implementação do contador DWT para análise de ciclos de clock.
+
+Depuração e Teste: Validação dos resultados na Watch Window – como os valores do tamanho da imagem e tempo de execução.
+
+Medição de Performance: Implementação do contador DWT para análise de ciclos de clock.
 
 ## 3. Definição do problema a ser resolvido
-	O problema consiste em contabilizar a frequência de ocorrência de cada tom de cor (0 a 255) em uma imagem digital. A entrada é uma matriz de pixels de 8 bits e a 
+O problema consiste em contabilizar a frequência de ocorrência de cada tom de cor (0 a 255) em uma imagem digital. A entrada é uma matriz de pixels de 8 bits e a 
 saída deve ser um vetor onde cada posição armazena a contagem total de pixels daquela cor específica. 
 
 ## 4. Especificação da solução
-	A solução implementada foi uma subrotina em Assembly chamada EightBitHistogram. Ela recebe como parâmetros a largura da imagem, sua altura, seu ponteiro e o ponteiro 
+
+A solução implementada foi uma subrotina em Assembly chamada EightBitHistogram. Ela recebe como parâmetros a largura da imagem, sua altura, seu ponteiro e o ponteiro 
 do vetor de destino (o do histograma). Com os parâmetros altura e largura, é calculado o tamanho da imagem (que não pode ultrapassar um limite, 65536, e caso o faça, 
 retorna 0). Caso o tamanho da imagem seja menor do que o limite, nossa função:
-	1.Cria um vetor de 256 posições, cada uma e 8 bits, que representa todas as possibilidades de valores de cor de um pixel da imagem [0, 255].
-	2. Zera todas as posições do vetor
-	3. .Itera sobre cada pixel da imagem recebida (iterador “salta” de 16 em 16 bits, o tamanho de cada pixel da imagem) e armazena o valor do respectivo pixel (sua cor) 
-	em uma variável.
-	4.No vetor histograma, a posição correspondente ao valor da cor armazenada será incrementada em +1 (achamos mais um pixel daquela cor).
-	5. loop se repete até que tenhamos iterado sobre o tamanho total da imagem (altura x largura, ambos recebidos por parâmetro).
-	6. Retornamos o valor do tamanho da imagem (por R0, conforme o padrão da ARM Assembly).
+
+* 1. Cria um vetor de 256 posições, cada uma e 8 bits, que representa todas as possibilidades de valores de cor de um pixel da imagem [0, 255].
+* 2. Zera todas as posições do vetor
+* 3. Itera sobre cada pixel da imagem recebida (iterador “salta” de 16 em 16 bits, o tamanho de cada pixel da imagem) e armazena o valor do respectivo pixel (sua cor) 
+em uma variável.
+* 4. No vetor histograma, a posição correspondente ao valor da cor armazenada será incrementada em +1 (achamos mais um pixel daquela cor).
+* 5. loop se repete até que tenhamos iterado sobre o tamanho total da imagem (altura x largura, ambos recebidos por parâmetro).
+* 6. Retornamos o valor do tamanho da imagem (por R0, conforme o padrão da ARM Assembly).
 
 ## 5. Estudo da plataforma de HW
-	Neste laboratório, utilizamos como temporizador o contador interno da Tiva, assim como no laboratório 2. Também fizemos a mesma conexão UART para que as mensagens 
+Neste laboratório, utilizamos como temporizador o contador interno da Tiva, assim como no laboratório 2. Também fizemos a mesma conexão UART para que as mensagens 
 fossem mostradas na tela (como abaixo, na imagem 1 deste relatório).
 
 ## 6. Estudo da plataforma de SW
-	Para este Lab, o foco foi o uso direto de registradores do Cortex-M4 para a manipulação das variáveis. Para isso, tivemos que trabalhar constantemente com a janela 
+Para este Lab, o foco foi o uso direto de registradores do Cortex-M4 para a manipulação das variáveis. Para isso, tivemos que trabalhar constantemente com a janela 
 de registradores do Keil (Register Window), bem como com a Watch Window (para validar o valor das nossas variáveis image_size e time).
 
 ## 7. Projeto (design) da solução
-	A solução utiliza uma arquitetura híbrida. O C++ gerencia a memória e os casos de teste, enquanto o Assembly executa o núcleo aritmético. De início, criamos
+A solução utiliza uma arquitetura híbrida. O C++ gerencia a memória e os casos de teste, enquanto o Assembly executa o núcleo aritmético. De início, criamos
 primeiramente uma função em C++, como protótipo, para depois passá-la para Assembly:
 ```c
 image_size = img_widht* img_height;
@@ -60,31 +71,34 @@ image_size = img_widht* img_height;
     }
 return image_size;
 ```
-	Quanto ao manejo de bits e espaçamento de memória, foi necessário um design estratégico para iterar sobre tipos diferentes. Utilizamos algumas diretivas como LDRB ( 
+Quanto ao manejo de bits e espaçamento de memória, foi necessário um design estratégico para iterar sobre tipos diferentes. Utilizamos algumas diretivas como LDRB ( 
 B direcionado a 1 byte, 8 bits) para ler pixels e STRH (H de half word, aplicado a 16 bits) para atualizar o histograma. O acesso ao histograma foi projetado com 
 deslocamento LSL #1 (isto é, multiplicado por 2), dado que cada uint16_t ocupa 2 bytes.
 
 ## 8. Configuração do projeto na IDE (Keil uVision)
-	Configurações críticas no Keil:
-	Target: Seleção do processador TM4C1294NCPDT.
-	C/C++: Definição de níveis de otimização (-Oz para tamanho ou -O0 para debug).
-	Asm: Configuração do arquivo .s para utilizar o armasm (Arm Syntax), garantindo que diretivas como PRESERVE8 e AREA fossem interpretadas corretamente.
-	Debug: Seleção do driver Stellaris ICDI para comunicação com a placa.
+* Configurações críticas no Keil:
+* Target: Seleção do processador TM4C1294NCPDT.
+* C/C++: Definição de níveis de otimização (-Oz para tamanho ou -O0 para debug).
+* Asm: Configuração do arquivo .s para utilizar o armasm (Arm Syntax), garantindo que diretivas como PRESERVE8 e AREA fossem interpretadas corretamente.
+* Debug: Seleção do driver Stellaris ICDI para comunicação com a placa.
 
 ## 9. Teste e depuração
-	Para testarmos nossa solução, utilizamos o exemplo 0 (image0) fornecida pelo professor. Como esta imagem tem tamanho 4x3, a variável que armazena o retorno da função
+Para testarmos nossa solução, utilizamos o exemplo 0 (image0) fornecida pelo professor. Como esta imagem tem tamanho 4x3, a variável que armazena o retorno da função
 principal deveria conter o valor 12.
-	Além disso, também computamos o tempo de execução do programa com image0, em que foram contabilizados em 1801 clocks. 
 
-![Resultado teste image0](img0)
+Além disso, também computamos o tempo de execução do programa com image0, em que foram contabilizados em 1801 clocks. 
 
-	Quanto à image1, os resultados atingidos foram:
+![Resultado teste image0](images/img0)
+
+Quanto à image1, os resultados atingidos foram:
 (Saída do terminal por conexão UART):
-
+```
 Iniciando o teste do histograma em Assembly...
 Pixels processados: 19200
 Tempo de execução: 347185 clocks do processador
+
 --- RESULTADO DO HISTOGRAMA ---
+
 Tom 14: 12 pixels
 Tom 15: 15 pixels
 Tom 16: 16 pixels
@@ -319,7 +333,7 @@ Tom 250: 1 pixels
 Tom 253: 4 pixels
 Tom 254: 1 pixels
 Tom 255: 2 pixels
-
+```
 
 
 
