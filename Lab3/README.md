@@ -88,7 +88,7 @@ principal deveria conter o valor 12.
 
 Além disso, também computamos o tempo de execução do programa com image0, em que foram contabilizados em 1801 clocks. 
 
-![Resultado teste image0](images/img0)
+![Resultado teste image0](images/img0.jpeg)
 
 Quanto à image1, os resultados atingidos foram:
 (Saída do terminal por conexão UART):
