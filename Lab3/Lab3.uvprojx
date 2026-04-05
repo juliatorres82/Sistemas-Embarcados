@@ -386,11 +386,6 @@
           <GroupName>src_my</GroupName>
           <Files>
             <File>
-              <FileName>functions.h</FileName>
-              <FileType>5</FileType>
-              <FilePath>.\src_my\functions.h</FilePath>
-            </File>
-            <File>
               <FileName>EightBitHistogram.s</FileName>
               <FileType>2</FileType>
               <FilePath>.\src_my\EightBitHistogram.s</FilePath>
@@ -398,7 +393,7 @@
             <File>
               <FileName>main.cpp</FileName>
               <FileType>8</FileType>
-              <FilePath>.\main.cpp</FilePath>
+              <FilePath>.\src_my\main.cpp</FilePath>
             </File>
           </Files>
         </Group>
@@ -414,6 +409,11 @@
               <FileName>uartstdio.h</FileName>
               <FileType>5</FileType>
               <FilePath>.\src_other\uartstdio.h</FilePath>
+            </File>
+            <File>
+              <FileName>images.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\src_other\images.c</FilePath>
             </File>
           </Files>
         </Group>
