@@ -340,7 +340,7 @@
               <MiscControls></MiscControls>
               <Define>rvmdk PART_TM4C1294NCPDT TARGET_IS_TM4C129_RA2</Define>
               <Undefine></Undefine>
-              <IncludePath>..\..\TivaWare_C_Series-2.2.0.295;..\..\TivaWare_C_Series-2.2.0.295\examples\boards\ek-tm4c1294xl;.\src_my;.\src_others</IncludePath>
+              <IncludePath>..\..\..\TivaWare_C_Series-2.2.0.295;..\..\..\TivaWare_C_Series-2.2.0.295\examples\boards\ek-tm4c1294xl;.\src_my;.\src_others</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -385,14 +385,14 @@
           <GroupName>src_my</GroupName>
           <Files>
             <File>
-              <FileName>main.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>.\main.c</FilePath>
-            </File>
-            <File>
               <FileName>pulse_asm.s</FileName>
               <FileType>2</FileType>
               <FilePath>.\pulse_asm.s</FilePath>
+            </File>
+            <File>
+              <FileName>main.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\src_my\main.c</FilePath>
             </File>
           </Files>
         </Group>
@@ -402,17 +402,17 @@
             <File>
               <FileName>driverlib.lib</FileName>
               <FileType>4</FileType>
-              <FilePath>..\..\TivaWare_C_Series-2.2.0.295\driverlib\rvmdk\driverlib.lib</FilePath>
+              <FilePath>.\src_others\driverlib.lib</FilePath>
             </File>
             <File>
               <FileName>uartstdio.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\..\TivaWare_C_Series-2.2.0.295\utils\uartstdio.c</FilePath>
+              <FilePath>.\src_others\uartstdio.c</FilePath>
             </File>
             <File>
               <FileName>uartstdio.h</FileName>
               <FileType>5</FileType>
-              <FilePath>..\..\TivaWare_C_Series-2.2.0.295\utils\uartstdio.h</FilePath>
+              <FilePath>.\src_others\uartstdio.h</FilePath>
             </File>
           </Files>
         </Group>
