@@ -1,0 +1,8 @@
+# Pastas de compilação
+Listings/
+Objects/
+
+# Arquivos de configuração local do usuário e projeto
+*.uvguix.julia
+*.uvoptx
+*.uvprojx

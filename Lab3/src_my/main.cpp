@@ -83,14 +83,14 @@ int main(int argc, char ** argv)
 		DWT_CTRL |= DWT_CTRL_CYCCNTENA; // Dá o "play" no contador de ciclos 
 	
 		// Anota o valor inicial
-		uint32_t tempo_inicial = DWT_CYCCNT;
+		volatile uint32_t tempo_inicial = DWT_CYCCNT;
 	
     // Chama a sua função EM ASSEMBLY
     uint16_t pixels_processados = EightBitHistogram(WIDTH1, HEIGHT1, (uint8_t*)image1, meu_histograma);
 
 		// Salva o tempo final após o retorno
-		uint32_t tempo_final = DWT_CYCCNT;
-		uint32_t total_clocks = tempo_final - tempo_inicial;
+		volatile uint32_t tempo_final = DWT_CYCCNT;
+		volatile uint32_t total_clocks = tempo_final - tempo_inicial;
 		
     // Imprime a quantidade de pixels processados
     UARTprintf("Pixels processados: %u\n\n", pixels_processados);
