@@ -1,0 +1,13 @@
+flowchart TD
+    A([Parte A: contando o tempo 
+    de uma iteração da função led_blink:]) 
+    B[inicializa hardware na main: clock e gpio dos leds D1, D2, D3 e D4.]
+    B --> C[cria função blink_led:]
+    C --> D[para o led escolhido via parametro, guarda a port e o pin respectivo]
+    D --> E[inicia loop. Para cada iteração:]
+    E --> F[pega valor atual do SysTick]
+    F --> G[ACENDE LED == escreve no port + pin]
+    G --> H[apaga TODOS os leds]
+    H --> I[pega valor atual do SysTick]
+    F --> J(contabiliza diferença )
+    I --> J

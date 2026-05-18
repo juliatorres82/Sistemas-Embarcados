@@ -1,0 +1,32 @@
+flowchart TD
+    %% INICIALIZAÇÃO
+    Init([Início: inicializa hardware, SysTick e tx_kernel_enter]) --> AppDef[tx_application_define: Alocar memórias e criar threads]
+    
+    %% DECISAO DE ESCALONAMENTO
+    AppDef --> Cenarios{Escolha do escalonamento}
+    
+    %% CAMINHOS
+    Cenarios -->|Casos A, B, C| SemMutex[Caminho SEM mutex]
+    Cenarios -->|Casos D, E| ComMutex[Caminho COM mutex]
+    
+    %% THREAD T2 - COMUM A TODOS OS CASOS
+    SemMutex --> T2
+    ComMutex --> T2
+    
+    %% EXECUÇÃO SEM MUTEX (A, B, C)
+    SemMutex --> T1_N[Loop T1: blink_led 300ms --> sleep 70]
+    SemMutex --> T3_N[Loop T3: blink_led 800ms --> sleep 320]
+    
+    %% EXECUÇÃO COM MUTEX (D, E)
+    ComMutex --> T1_M[Loop T1: Pega mutex --> blink_led 150ms --> Libera mutex --> blink_led 150ms --> sleep 70]
+    ComMutex --> T3_M[Loop T3: Pega mutex --> blink_led 400ms --> Libera mutex --> blink_led 400ms --> sleep 320]
+    
+    %% LOOP DA T2
+    T2[Loop T2: blink_led 500ms --> sleep 100]
+    
+    %% INDICADORES DE LOOP INFINITO (retornam para si mesmos)
+    T1_N --> T1_N
+    T3_N --> T3_N
+    T1_M --> T1_M
+    T3_M --> T3_M
+    T2 --> T2

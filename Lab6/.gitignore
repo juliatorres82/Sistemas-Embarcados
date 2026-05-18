@@ -1,0 +1,38 @@
+# --- Arquivos de Saída e Compilação (Artifacts) ---
+*.o
+*.d
+*.crf
+*.lnp
+*.axf
+*.htm
+*.sct
+*.dep
+*.lst
+*.map
+*.build_log.htm
+*.hex
+*.bin
+*.elf
+*._ia
+*.__i
+
+# --- Diretórios Padrão de Output do Keil ---
+# Ignora as pastas onde o Keil costuma salvar os objetos compilados e listagens
+Listings/
+Objects/
+listings/
+objects/
+
+# --- Arquivos de Backup e Histórico ---
+*.bak
+
+# --- Configurações Locais de Usuário e Interface (NÃO devem ir para o Git) ---
+# Contém posições de janelas, histórico de arquivos abertos e preferências da máquina local
+*.uvgui.*
+*.uvguix.*
+*.scvd
+
+# --- GARANTIA DE PRESERVAÇÃO DO PROJETO ---
+# Força o Git a NÃO ignorar os arquivos fundamentais do projeto Keil
+!*.uvprojx
+!*.uvoptx
