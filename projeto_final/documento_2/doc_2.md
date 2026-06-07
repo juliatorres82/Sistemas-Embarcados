@@ -98,9 +98,9 @@ Componentes da tela de menu:
 Cursor para facilitar a navegação do usuário: cursor que muda de coloração conforme o usuário SELECIONA uma opção (isto é, pressiona o JoysTick). 
 
 
-![img5](images/imagem5.png)
+<img src="images/imagem5.png" width="400">
 
-![img6](images/imagem6.png)
+<img src="images/imagem6.png" width="400">
 
 Dinâmica de interação entre o usuário e o sistema:
 
@@ -336,10 +336,6 @@ As portas GPIO são os canais de roteamento para a interface do módulo de expan
 Detecção de Eventos (Entradas): Os pinos conectados aos botões e ao joystick digital são configurados como entradas com resistores de pull-up internos. Mais importante, o controlador de GPIO é configurado para detectar sensibilidade de borda (borda de descida para quando o botão é pressionado). Essa detecção em hardware gera a requisição de interrupção que acorda a ISR de IHM, dispensando a necessidade de laços de varredura (polling) e economizando ciclos preciosos do núcleo ARM.
 
 
-
-
-
-
 Funções Alternativas (Saídas e Barramentos): O Tiva possui um sistema de multiplexação de pinos. Para a comunicação com o display LCD, pinos de GPIO específicos são remapeados internamente para atuar como as linhas de dados, clock e controle do módulo SSI (Synchronous Serial Interface - a implementação da arquitetura SPI pela Texas Instruments), permitindo transmissões de blocos de pixels em alta velocidade.
 
 
@@ -390,7 +386,7 @@ Configurar o timer de 32 bits no modo periódico para ditar a base de tempo mate
 
 Estabelecer a conexão física interna de gatilho (Hardware Trigger), vinculando o esgotamento do Timer ao início da conversão do ADC, garantindo o determinismo temporal exigido pelo sistema sem a necessidade de intervenção do software.
 
-###Gerenciamento do NVIC e Interrupções
+### Gerenciamento do NVIC e Interrupções
 
 A configuração do Controlador de Interrupções Vetorizadas Aninhadas (NVIC), fundamental para o planejamento de escalonamento do projeto, é integralmente tratada por esta camada. O TivaWare oferece as funções para habilitar as interrupções específicas de cada periférico (como o fim de conversão do ADC e as bordas de descida dos botões GPIO) e, criticamente, para definir as prioridades numéricas de interrupção (via funções como IntPrioritySet()). Isso assegura que o vetor de interrupção do ADC não sofra atrasos em favor de periféricos menos críticos.
 
@@ -399,7 +395,7 @@ A configuração do Controlador de Interrupções Vetorizadas Aninhadas (NVIC), 
 Para a integração com o módulo de expansão (BoosterPack), a biblioteca simplifica a configuração das matrizes de pinos (Pin Muxing). As funções do TivaWare permitem definir resistores de pull-up internos para os botões físicos e parametrizar o periférico SSI (Synchronous Serial Interface) para operar sob o protocolo SPI. Isso agiliza o empacotamento e a transmissão em alta velocidade do Buffer_Plotagem para o controlador gráfico da tela LCD TFT.
 
 
-###Integração com o ambiente de desenvolvimento:
+### Integração com o ambiente de desenvolvimento:
 
 A biblioteca é desenhada para se integrar nativamente às toolchains e ambientes de desenvolvimento unificados padrão da indústria, como o compilador do Keil µVision 5. A vinculação (linking) direta das bibliotecas pré-compiladas do TivaWare na configuração do projeto garante estabilidade na geração do binário, otimização do tamanho da memória Flash consumida e compatibilidade irrestrita com as diretivas de interrupção e stack demandadas pelo núcleo Cortex-M4.
 
@@ -411,7 +407,7 @@ Para orquestrar a execução das rotinas de cálculo, atualização gráfica e o
 
 O ThreadX fornece os serviços de infraestrutura fundamentais sobre os quais a arquitetura do osciloscópio é construída. O uso desta plataforma dispensa o desenvolvimento de laços infinitos complexos (super-loops) e garante o cumprimento rigoroso dos prazos do sistema através dos seguintes mecanismos:
 
-###Gerenciamento de Threads e Escalonamento: 
+### Gerenciamento de Threads e Escalonamento: 
 A plataforma substitui o fluxo de execução linear por um modelo multitarefa. O escalonador do ThreadX utiliza um sistema preemptivo baseado em prioridades (variando tipicamente de 0 a 31, onde prioridades numericamente menores indicam maior urgência).
 
 O sistema permite instanciar entidades independentes (tx_thread_create), como a Thread_Trigger, Thread_Plotagem e a Thread_Menu, cada uma com seu próprio contexto de CPU e fluxo lógico.
