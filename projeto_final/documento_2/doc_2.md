@@ -88,7 +88,7 @@ Os componentes da tela de visualização da onda serão:
 Componentes da tela de menu:	
 
 - Cabeçalho (y = 0 px a 15 px): Exibe o título centralizado --- MENU --- (com cor de fundo invertida para destaque).
-- Corpo da lista (y = 16 px a 127 px ): Área destinada à lista de parâmetros editáveis. Cada linha de texto ocupa aproximadamente 14 pixels de altura, permitindo os 7 itens da lista visíveis simultaneamente; os itens serão: 
+- Corpo da lista (y = 16 px a 127 px ): Área destinada à lista de parâmetros editáveis. Cada linha de texto ocupa aproximadamente 14 pixels de altura, permitindo os 5 itens da lista visíveis simultaneamente; os itens serão: 
 - ESCALAS: pensadas para sinais de 10 Hz - 10kHz (2kHz e 5 harmônico):
 - - “Escala vertical”: variações possíveis de +-0.5V. Mínimo 0.5V, máximo 3V.
 - - “Escala horizontal”: conjunto de valores possíveis: {200 us, 400 us, 600 us, 1 ms, 10 ms, 20 ms, 50 ms, 100 ms, 200 ms}.
@@ -104,7 +104,7 @@ Cursor para facilitar a navegação do usuário: cursor que muda de coloração 
 
 Dinâmica de interação entre o usuário e o sistema:
 
-Toda a interação do usuário é assíncrona e capturada via interrupção: cada tecla pressionada gera uma ISR que desencadeará numa rotina de tratamento específica, que pode ser tratada tanto pela thread IHM quanto pela thread de renderização.
+Toda a interação do usuário é assíncrona e capturada via interrupção: cada tecla pressionada gera uma ISR que desencadeará numa rotina de tratamento específica, que pode ser tratada tanto pela Thread_Menu quanto pela Thread_Plotagem.
 
 
 ## Mapeamento da Arquitetura Funcional à Arquitetura Física
@@ -121,7 +121,7 @@ A tabela a seguir apresenta uma matriz em que as linhas representam os elementos
 | **GPIO** | - | - | Lê estado dos botões e do joystick | Envia os dados ao controlador do LCD | - |
 | **Botões/Joystick (BoosterPack)** | - | - | Interação física do usuário | - | - |
 | **Display LCD** | - | - | Apresentação visual do menu de parâmetros | Apresentação visual do painel de visualização de onda | - |
-| **Memória RAM** | Armazena o `Buffer_ADC` (128 posições) | - | Armazena flags de evento (de 32 bits) | Armazena o `Buffer_Plotagem` | Armazena struct de configuração e mutexes (`Mutex_Config`, `Mutex_Plotagem`) |
+| **Memória RAM** | Armazena o `Buffer_ADC` (128 posições) | - | Armazena flags de evento (de 32 bits) | Armazena o `Buffer_Plotagem` | Armazena struct de configuração e o mutex (`Mutex_Plotagem`) |
 
 
 
@@ -131,11 +131,11 @@ Para justificar as decisões de projeto da matriz acima, detalha-se abaixo como 
 A arquitetura delega a captura de dados ao periférico ADC. O ritmo dessa conversão é governado estritamente por um timer de hardware, com a taxa de amostragem calculada de forma automática de acordo com as escalas vertical e horizontal. Assim que a conversão finaliza, o hardware aciona a ISR do ADC. O papel da CPU aqui é mínimo e focado em eficiência: a ISR armazena a leitura no Buffer_ADC (limitado a 128 posições, para cada valor corresponder a um pixel) alocado na memória RAM.
 
 - Processamento de sinal (CPU + RAM):
-A busca pelo ponto de sincronismo ocorre na thread_trigger. Executada pela CPU, esta thread fica bloqueada aguardando a sinalização de pronto da ISR. Ao acordar, ela não acessa o hardware diretamente, mas sim varre o Buffer_ADC na RAM em busca do trigger. Assim que a condição é satisfeita, os dados são transferidos para o Buffer_Plotagem, que possui um mutex dedicado para evitar condições de corrida.
+A busca pelo ponto de sincronismo ocorre na Thread_Trigger. Executada pela CPU, esta thread fica bloqueada aguardando a sinalização de pronto da ISR. Ao acordar, ela não acessa o hardware diretamente, mas sim varre o Buffer_ADC na RAM em busca do trigger. Assim que a condição é satisfeita, os dados são transferidos para o Buffer_Plotagem, que possui um mutex dedicado para evitar condições de corrida.
 - Interface humano-máquina e controles (GPIO + Botões/Joystick + CPU + RAM):
-O gerenciamento dos menus e o tratamento das entradas do Joystick e botões são realizados pela thread_menu. As interações físicas geram interrupções de hardware via GPIO, que realizam o set de bits específicos no objeto de flags de eventos (EventFlag) na RAM. A thread_menu monitora ativamente essas flags para processar a navegação e ajustes. Ao alterar as escalas, esta thread interage com o driver do Timer para recalcular e atualizar dinamicamente a taxa de amostragem de forma automática. Ela também interage com o driver do LCD e do joystick.
+O gerenciamento dos menus e o tratamento das entradas do Joystick e botões são realizados pela Thread_Menu. As interações físicas geram interrupções de hardware via GPIO, que realizam o set de bits específicos no objeto de flags de eventos (EventFlag) na RAM. A Thread_Menu monitora ativamente essas flags para processar a navegação e ajustes. Ao alterar as escalas, esta thread interage com o driver do Timer para recalcular e atualizar dinamicamente a taxa de amostragem de forma automática. Ela também interage com o driver do LCD e do joystick.
 - Exibição gráfica (CPU + GPIO + Display LCD):
-A representation visual do sinal é de responsabilidade da thread_plotagem. Esta thread lê os dados do Buffer_Plotagem e os parâmetros da Struct_Config, utilizando o driver do LCD para desenhar a onda na tela. A tarefa também monitora continuamente a EventFlag para identificar se o usuário emitiu o comando para sair da tela de visualização gráfica.
+A representation visual do sinal é de responsabilidade da Thread_Plotagem. Esta thread lê os dados do Buffer_Plotagem e os parâmetros da Struct_Config, utilizando o driver do LCD para desenhar a onda na tela. A tarefa também monitora continuamente a EventFlag para identificar se o usuário emitiu o comando para sair da tela de visualização gráfica.
 - Temporização e sincronismo do sistema (Timer + CPU + RAM)
 Todo o controle de concorrência é gerenciado pelo núcleo do RTOS executado na CPU. A integridade do sistema é garantida pelo isolamento de recursos na RAM:
 O Mutex_Plotagem protege o Buffer_Plotagem contra sobrescritas indevidas entre a thread de trigger e a thread de plotagem.
@@ -146,30 +146,19 @@ As flags de evento e as notificações diretas fornecem o sincronismo temporal e
 
 O sistema é composto por uma placa de desenvolvimento baseada em um microcontrolador da família Tiva C Series (placa EK-TM4C1294XL) e um módulo de expansão (BoosterPack) que provê os periféricos de entrada e saída físicos. Embora o hardware seja restrito à plataforma fornecida, a arquitetura foi mapeada em alto nível para descrever os subsistemas efetivamente utilizados e como eles atendem aos requisitos de aquisição, processamento e exibição de sinais de até 10 kHz. A arquitetura física divide-se nos seguintes subsistemas:
 
+### Unidade central de processamento e controle
 
-**Unidade central de processamento e controle:**
-
-O sistema é composto por uma placa de desenvolvimento baseada em um microcontrolador da família Tiva C Series (placa EK-TM4C1294XL) e um módulo de expansão (BoosterPack) que provê os periféricos de entrada e saída físicos. Embora o hardware seja restrito à plataforma fornecida, a arquitetura foi mapeada em alto nível para descrever os subsistemas efetivamente utilizados e como eles atendem aos requisitos de aquisição, processamento e exibição de sinais de até 10 kHz. A arquitetura física divide-se nos seguintes subsistemas:
-Unidade central de processamento e controle
 O núcleo do sistema é o microcontrolador ARM Cortex-M4, que possui capacidade de processamento suficiente para varrer os vetores de amostras em busca de condições de trigger (borda e nível) e realizar os cálculos de enquadramento (ganhos verticais e horizontais) sem introduzir atrasos perceptíveis na interface.
 
-Além disso, a CPU também possui RAM estática (SRAM) para alocação dos buffers de amostras de sinal, stacks das threads de processamento e de IHM, além das estruturas de sincronismo (semáforos e mutexes).
+Além disso, a CPU também possui RAM estática (SRAM) para alocação dos buffers de amostras de sinal, das pilhas (stacks) individuais das três threads do sistema (`Thread_Trigger`, `Thread_Menu` e `Thread_Plotagem`), além das estruturas de sincronismo do RTOS (flags de evento e o `Mutex_Plotagem`).
 
-**Subsistema de aquisição analógica:**
-
-Este subsistema é o responsável por traduzir o mundo físico para o digital com precisão determinística, sendo composto por dois periféricos internos do microcontrolador trabalhando em conjunto: o conversor analógico digital (ADC) e o timer.O sistema é composto por uma placa de desenvolvimento baseada em um microcontrolador da família Tiva C Series (placa EK-TM4C1294XL) e um módulo de expansão (BoosterPack) que provê os periféricos de entrada e saída físicos. Embora o hardware seja restrito à plataforma fornecida, a arquitetura foi mapeada em alto nível para descrever os subsistemas efetivamente utilizados e como eles atendem aos requisitos de aquisição, processamento e exibição de sinais de até 10 kHz. A arquitetura física divide-se nos seguintes subsistemas:
-Unidade central de processamento e controle
-O núcleo do sistema é o microcontrolador ARM Cortex-M4, que possui capacidade de processamento suficiente para varrer os vetores de amostras em busca de condições de trigger (borda e nível) e realizar os cálculos de enquadramento (ganhos verticais e horizontais) sem introduzir atrasos perceptíveis na interface.
-Além disso, a CPU também possui RAM estática (SRAM) para alocação dos buffers de amostras de sinal, stacks das threads de processamento e de IHM, além das estruturas de sincronismo (semáforos e mutexes).
-
-**Subsistema de aquisição analógica:**
+### Subsistema de aquisição analógica
 
 Este subsistema é o responsável por traduzir o mundo físico para o digital com precisão determinística, sendo composto por dois periféricos internos do microcontrolador trabalhando em conjunto: o conversor analógico digital (ADC) e o timer.
 
-O conversor analógico digital é utilizado para amostrar o sinal de entrada. Ele será configurado para operar em uma taxa de amostragem capaz de atender ao Teorema de Nyquist (fator de oversampling adequado para reconstrução visual de sinais, em que a frequência de amostragem precisa ser no mínimo o dobro da frequência do sinal de entrada). O conversor opera com uma resolução de 12 bits, garantindo granularidade suficiente para as escalas verticais de tensão na tela: o mapeamento da tensão é proporcional à tensão de referência, sendo dado por V_{in}/V_{ref} $\times$ 4095.
+O conversor analógico digital é utilizado para amostrar o sinal de entrada. Ele será configurado para operar em uma taxa de amostragem capaz de atender ao Teorema de Nyquist (fator de oversampling adequado para reconstrução visual de sinais, em que a frequência de amostragem precisa ser no mínimo o dobro da frequência do sinal de entrada). O conversor opera com uma resolução de 12 bits, garantindo granularidade suficiente para as escalas verticais de tensão na tela: o mapeamento da tensão é proporcional à tensão de referência, sendo dado por $V_{in}/V_{ref} \times 4095$.
 
-
-Já o timer do hardware será utilizado para gerar interrupções que despertem tarefas periódicas, como o período de amostragem (constante, de 300 ms), bem como para ditar a cadência de conversões analógico digitais (sendo, então, setado para gerar interrupções a cada 1 $\div$ f_{amostragem} segundos. 
+Já o timer do hardware será utilizado para gerar interrupções que despertem tarefas periódicas, como o período de amostragem (constante, de 300 ms), bem como para ditar a cadência de conversões analógico-digitais, sendo, então, setado para gerar interrupções a cada $1 \div f_{amostragem}$ segundos.
 
 **Subsistema de interface homem-máquina:**
 
@@ -191,7 +180,7 @@ Para garantir o isolamento das informações e o controle seguro de concorrênci
 
 **Estrutura de Configuração (Struct_Config):**
 
-Esta estrutura global armazena o estado atual da interface e os parâmetros operacionais do osciloscópio. Por ser acessada concorrentemente pela Thread_IHM (escrita/leitura) e pela Thread_Processamento (leitura), ela é protegida por um Mutex (Mutex_Config).
+Esta estrutura global armazena o estado atual da interface e os parâmetros operacionais do osciloscópio. Ela é acessada e modificada de forma orientada a eventos pela `Thread_Menu` (escrita/leitura) e lida de forma concorrente pelas rotinas de processamento e exibição gráfica (`Thread_Trigger` e `Thread_Plotagem`).
 
 A estrutura é composta pelas seguintes variáveis baseadas nas opções do menu:  
 - escala_vertical: Variável em ponto flutuante (ou enumeração) definindo o ganho (ex: 0.5V a 3.0V).
@@ -219,8 +208,7 @@ Consiste em um vetor alocado estaticamente na SRAM, projetado para atuar como um
 
 ![img7](images/imagem7.png)
 
-
-Neste diagrama, detalhamos o motor matemático do osciloscópio; o fluxo demonstra que a thread prioriza a economia de processamento, permanecendo em estado de suspensão (blocked) até que um lote de conversões analógicas justifique seu despertar via semáforo. O diagrama evidencia o rigor no tratamento de seções críticas: a tarefa adquire o Mutex_Config pelo tempo mínimo necessário apenas para a leitura dos parâmetros de escala, liberando-o antes de executar a varredura pesada do buffer em busca do ponto de trigger. Após aplicar os ganhos verticais e a decimação, o fluxo é concluído com a aquisição do Mutex_Plotagem, garantindo que a transcrição das coordenadas formatadas para a memória de vídeo ocorra sem riscos de corrupção de dados.
+Neste diagrama, detalhamos o motor matemático do osciloscópio; o fluxo demonstra que a thread prioriza a economia de processamento, permanecendo em estado de suspensão (blocked) até que as conversões analógicas justifiquem seu despertar via sinalização direta da ISR. O diagrama evidencia o rigor no tratamento de seções críticas: após realizar a varredura do buffer em busca do ponto de trigger e processar o enquadramento do sinal, o fluxo é concluído com a aquisição do Mutex_Plotagem, garantindo que a transcrição das coordenadas formatadas para a memória de vídeo ocorra sem riscos de corrupção de dados.
 
 
 ![img8](images/imagem8.png)
@@ -240,7 +228,7 @@ A especificação detalhada dos estados lógicos, eventos de gatilho e ações a
 
 
 Especificação dos Estados:
-- Visualização-Run: Estado ativo durante a amostragem contínua do sinal. Neste estado, o sistema solicita acesso exclusivo ao Buffer_Plotagem via Mutex_Plotagem, lê o vetor de pontos processados pela Thread_Processamento e invoca as funções da biblioteca gráfica para renderizar o oscilograma a cada 300 ms.
+- Visualização-Run: Estado ativo durante a amostragem contínua do sinal. Neste estado, o sistema solicita acesso exclusivo ao Buffer_Plotagem via Mutex_Plotagem, lê o vetor de pontos, processa e invoca as funções da biblioteca gráfica para renderizar o oscilograma a cada 300 ms.
 
 - Visualização-Stop: Estado de retenção de dados (Hold). A thread cessa o redesenho periódico da forma de onda, mantendo estático o último quadro copiado do buffer antes do congelamento.
 
@@ -256,7 +244,7 @@ Matriz de transições e gatilhos assíncronos:
 
 - Transição Visualização → Menu-Navegação: Ocorre a partir de qualquer estado de visualização (Run ou Stop) quando o bit do Push button 2 é detectado. O sistema executa a limpeza completa da matriz de pixels (display clear) antes de desenhar as strings de texto da interface do menu para evitar artefatos visuais.
 
-- Transição Menu-Navegação ↔ Menu-Edição: O gatilho é a pressão mecânica do Joystick (evento select). Na transição de entrada para a edição, o sistema altera a cor do cursor de seleção. Na transição de retorno para a navegação, os novos valores numéricos configurados são validados e gravados de forma segura na Struct_Config, após a obtenção bem-sucedida do Mutex_Config.
+- Transição Menu-Navegação ↔ Menu-Edição: O gatilho é a pressão mecânica do Joystick (evento select). Na transição de entrada para a edição, o sistema altera a cor do cursor de seleção. Na transição de retorno para a navegação, os novos valores numéricos configurados são validados e gravados de forma segura na Struct_Config.
 
 - Transição de Saída do Menu: Ocorre ao selecionar a opção lógica "Voltar" ou pressionar o Push button 2. O sistema avalia o estado anterior retido na variável modo_operacao para restaurar o grid de fundo e a rotina correspondente de plotagem.
 
@@ -268,25 +256,27 @@ O sistema exige um controle temporal determinístico para garantir que as aquisi
 
 **MAPEAMENTO DE PRIORIDADES DE HARDWARE**:
 
-ISR do Timer/ADC (prioridade MÁXIMA de hardware): recebe o nível mais alto de prioridade no NVIC. Sinais de até 10 kHz exigem um determinismo estrito na amostragem, já que qualquer atraso na leitura do conversor corromperia a fidelidade e o espaçamento temporal da forma de onda. Ao finalizar a conversão, esta ISR executa sua rotina de salvar no buffer e postar o semáforo de forma atômica, preemptando qualquer outro evento.
+ISR do Timer/ADC (prioridade MÁXIMA de hardware): recebe o nível mais alto de prioridade no NVIC. Sinais de até 10 kHz exigiriam um determinismo estrito na amostragem, já que qualquer atraso na leitura do conversor corromperia a fidelidade e o espaçamento temporal da forma de onda. Ao finalizar a conversão, esta ISR executa sua rotina de salvar no buffer e sinalizar a Thread_Trigger de forma atômica, preemptando qualquer outro evento.
 ISR de botões/joystick via GPIO (prioridade secundária de hardware): recebe uma prioridade menor que o ADC. O acionamento de um botão pelo usuário é um evento mecanicamente lento e que passa por técnicas de debounce. Se o usuário pressionar um botão no exato nanossegundo em que o ADC concluir uma amostragem, a ISR do ADC será atendida primeiro, atrasando a leitura do botão em apenas alguns ciclos de máquina, o que não será perceptível ao usuário.
 
 **MAPEAMENTO DE PRIORIDADES DE SOFTWARE**:
 
-As tarefas gerenciadas pelo sistema operacional utilizam escalonamento preemptivo rigoroso. Definindo como maior prioridade as das tarefas setadas com os menores números, o mapeamento foi definido da seguinte maneira:
+As tarefas gerenciadas pelo sistema operacional utilizam escalonamento preemptivo rigoroso. Definindo como maior prioridade as tarefas setadas com os menores números, o mapeamento foi definido da seguinte maneira:
 
-- Thread_Processing (prioridade RTOS ALTA - nível 5): é a tarefa crítica de software. Sua principal missão é esvaziar o Buffer_ADC (consumindo o semáforo) e calcular os pontos de trigger e enquadramento de tela. Ela precisa de uma prioridade elevada para garantir que processe o lote de amostras atual ANTES que as próximas interrupções do ADC preencham novamente a memória, evitando o transbordamento do buffer e a perda de dados.
+- Thread_Trigger (prioridade RTOS ALTA - nível 5): É a tarefa mais crítica do software. Sua missão é esvaziar o Buffer_ADC e calcular o ponto de trigger. Precisa de prioridade elevada para garantir o esvaziamento do buffer antes que novas amostras do ADC causem transbordamento.
 
-- Thread_IHM (Prioridade RTOS baixa - nível 10): responsável por enviar os comandos de renderização via barramento SPI para o display LCD e gerenciar os estados de menu. Atrasos na ordem de milissegundos não afetam a usabilidade. Quando o timeout de 300 ms expira, ela inicia a rotina de redesenho, porém pode e deve ser preemptada a qualquer momento pela Thread_Processing se novos blocos de dados precisarem de cálculo urgente.
+- Thread_Plotagem (prioridade RTOS MÉDIA - nível 10): Responsável pela atualização contínua e renderização do sinal elétrico na tela. Possui prioridade intermediária para garantir estabilidade visual na onda, operando de forma independente da lógica de menus.
+
+- Thread_Menu (prioridade RTOS BAIXA - nível 11): Gerencia a navegação e alterações de parâmetros do sistema. Como as interações do usuário ocorrem em escala de milissegundos humanos, atrasos residuais não causam impacto na percepção visual da interface, permitindo que a tarefa seja preemptada pelas threads de processamento e plotagem.
 
 
 **TRATAMENTO DE ANOMALIAS DE ESCALONAMENTO (INVERSÃO DE PRIORIDADE)**:
 
-A arquitetura proposta introduz compartilhamento de recursos entre tarefas de prioridades distintas: tanto a Thread_Processing quanto a Thread_IHM precisam acessar a Struct_Config e o Buffer_Plotagem, recursos protegidos por exclusão mútua (Mutex_Config e Mutex_Plotagem).
+A arquitetura proposta introduz compartilhamento de recursos entre tarefas de prioridades distintas: a Thread_Trigger (alta prioridade) e a Thread_Plotagem (média prioridade) precisam acessar o Buffer_Plotagem, recurso protegido por exclusão mútua através do Mutex_Plotagem.
 
-Essa configuração gera o risco de **inversão de prrioridade** , onde a thread de alta prioridade ficaria bloqueada indefinidamente aguardando a thread de baixa prioridade liberar o mutex, paralisando o núcleo de cálculo do osciloscópio.
+Essa configuração gera o risco de inversão de prioridade, onde a thread de alta prioridade ficaria bloqueada indefinidamente aguardando a tarefa de menor prioridade liberar o recurso, o que poderia paralisar a busca de sincronismo do sinal.
 
-Para evitar esse cenário, os mutexes utilizados serão instanciados ativando obrigatoriamente a opção de herança de prioridade. Assim, se a Thread_IHM (prioridade baixa) estiver segurando o Mutex_Config para atualizar a escala do display e a Thread_Processing (prioridade alta) acordar precisando ler esse mesmo mutex, o escalonador elevará dinamicamente a prioridade da Thread_IHM para o nível mais alto. Isso garante que a tarefa de IHM receba tempo de CPU ininterrupto para terminar de escrever na struct, libere o Mutex o mais rápido possível, e retorne imediatamente à sua prioridade baixa original, devolvendo o controle e a segurança temporal ao processamento matemático.
+Para evitar esse cenário, o Mutex_Plotagem será instanciado ativando obrigatoriamente a opção de herança de prioridade. Assim, se a Thread_Plotagem estiver segurando o Mutex_Plotagem para renderizar os pixels na tela e a Thread_Trigger acordar precisando transferir novos dados validados, o escalonador elevará dinamicamente a prioridade da Thread_Plotagem para o nível máximo (nível 5). Isso garante que a tarefa de renderização receba tempo de CPU ininterrupto para concluir seu acesso, libere o mutex o mais rápido possível e retorne imediatamente à sua prioridade original, devolvendo o controle e a previsibilidade temporal ao processamento crítico de trigger.
 
 
 # PARTE 2B - Estudo da Plataforma
@@ -299,7 +289,7 @@ As características arquiteturais do Cortex-M4F que viabilizam e fundamentam a s
 
 ### Arquitetura de Processamento e FPU
 
-O núcleo Cortex-M4F opera com uma arquitetura RISC de 32 bits baseada no modelo Harvard modificado, possuindo barramentos independentes para a busca de instruções e o acesso a dados. O processador executa o conjunto de instruções Thumb-2, que garante uma alta densidade de código e eficiência de execução. Um diferencial crucial desta plataforma para o projeto do osciloscópio é a presença da Unidade de Ponto Flutuante (FPU - Floating-Point Unit) nativa em hardware (indicada pelo sufixo "F"). A FPU permite que os cálculos matemáticos aplicados na Thread_Processing (como o escalonamento vertical em Volts por divisão e a decimação de tempo) sejam executados em poucos ciclos de clock, evitando o estrangulamento da CPU durante o processamento de sinais de até 10 kHz.
+O núcleo Cortex-M4F opera com uma arquitetura RISC de 32 bits baseada no modelo Harvard modificado, possuindo barramentos independentes para a busca de instruções e o acesso a dados. O processador executa o conjunto de instruções Thumb-2, que garante uma alta densidade de código e eficiência de execução. Um diferencial crucial desta plataforma para o projeto do osciloscópio é a presença da Unidade de Ponto Flutuante (FPU - Floating-Point Unit) nativa em hardware (indicada pelo sufixo "F"). A FPU permite que os cálculos matemáticos aplicados na `Thread_Trigger` (como o escalonamento vertical em Volts por divisão e a decimação de tempo) sejam executados em poucos ciclos de clock, evitando o estrangulamento da CPU durante o processamento de sinais de até 10 kHz.
 
 ### Controlador de interrupções vetorizadas aninhadas (NVIC):
 
@@ -308,7 +298,7 @@ O gerenciamento de eventos assíncronos é realizado pelo NVIC, um periférico f
 ### Gerenciamento de memória (flash e sram):
 Memória Flash: Utilizada para armazenar o firmware compilado, compreendendo o núcleo do RTOS ThreadX, as bibliotecas de drivers (TivaWare) e o código da aplicação do osciloscópio.
 
-Memória SRAM: A SRAM (tipicamente de 32 KB na série Tiva C educacional) é o recurso mais crítico do sistema. Ela suporta diretamente a arquitetura de software projetada, alocando as pilhas (stacks) individuais para a Thread_Processing e Thread_IHM, o espaço para as estruturas de controle do RTOS (Mutexes e Semáforos) e, fundamentalmente, as matrizes de dados: o Buffer_ADC (configurado como Ring Buffer) e o Buffer_Plotagem. O limite físico da SRAM define diretamente a janela máxima de tempo que o osciloscópio consegue capturar nas escalas mais lentas sem sobrescrever dados.
+Memória SRAM: A SRAM é o recurso mais crítico do sistema. Ela suporta diretamente a arquitetura de software projetada, alocando as pilhas (stacks) individuais para as três threads (Thread_Trigger, Thread_Plotagem e Thread_Menu), o espaço para as estruturas de controle do RTOS (flags de evento e o Mutex_Plotagem) e, fundamentalmente, as matrizes de dados: o Buffer_ADC (configurado como Ring Buffer de 128 posições) e o Buffer_Plotagem. O limite físico da SRAM define diretamente a janela máxima de tempo que o osciloscópio consegue capturar nas escalas mais lentas sem sobrescrever dados.
 
 ### Sistema de temporização e clock:
 
@@ -374,7 +364,7 @@ Joystick Analógico/Digital: Utilizado primariamente para navegação na interfa
 
 A visualização contínua do sinal elétrico amostrado e a navegação pelo menu de parâmetros (Timebase, Volts/div, Trigger) ocorrem no display TFT LCD colorido do BoosterPack.  
 
-Matriz Ativa e Resolução: O display possui uma resolução física de 128×128 pixels , compondo uma grade endereçável que a Thread_IHM utiliza para posicionar tanto os caracteres de texto do menu quanto o traçado numérico da onda digitalizada.  
+Matriz Ativa e Resolução: O display possui uma resolução física de 128×128 pixels , compondo uma grade endereçável que a Thread_Plotagem e Thread_Menu utilizam para posicionar tanto os caracteres de texto do menu quanto o traçado numérico da onda digitalizada.  
 
 Controlador Gráfico Interno: A tela é gerenciada por um controlador IC embutido (tipicamente da família HX8353E ou ST7735, comuns no MKII). Este controlador possui memória RAM própria de vídeo (VRAM). O microcontrolador não precisa refrescar ativamente os pixels na tela; ele apenas envia as atualizações (novos pixels da onda ou comandos de limpeza de tela), economizando tempo de CPU.
 
@@ -390,7 +380,7 @@ O desenvolvimento de software embarcado para microcontroladores complexos como o
 
 Em vez de utilizar a manipulação direta de bits (bit-banging e máscaras lógicas em endereços hexadecimais), o código-fonte emprega chamadas de funções em linguagem C com nomenclaturas padronizadas e semânticas claras. Por exemplo, a ativação de um periférico é realizada por meio da função SysCtlPeripheralEnable() em vez de escrever diretamente no registrador RCGC. Isso elimina erros crônicos de deslocamento de bits (bit-shifting) e torna o código autodocumentado, facilitando revisões e a manutenção da base de código do osciloscópio.
 
-### Configuração do front end analógico (ADC e yimer)
+### Configuração do front end analógico (ADC e timer)
 
 As APIs do TivaWare são cruciais para a amarração do hardware responsável pela aquisição dos sinais. A biblioteca provê funções modulares para:
 
@@ -424,7 +414,7 @@ O ThreadX fornece os serviços de infraestrutura fundamentais sobre os quais a a
 ###Gerenciamento de Threads e Escalonamento: 
 A plataforma substitui o fluxo de execução linear por um modelo multitarefa. O escalonador do ThreadX utiliza um sistema preemptivo baseado em prioridades (variando tipicamente de 0 a 31, onde prioridades numericamente menores indicam maior urgência).
 
-O sistema permite instanciar entidades independentes (tx_thread_create), como a Thread_Processing e a Thread_IHM, cada uma com seu próprio contexto de CPU e fluxo lógico.
+O sistema permite instanciar entidades independentes (tx_thread_create), como a Thread_Trigger, Thread_Plotagem e a Thread_Menu, cada uma com seu próprio contexto de CPU e fluxo lógico.
 
 O escalonador garante que a tarefa pronta para execução de maior prioridade possua o controle irrestrito da CPU Cortex-M4, preempcionando imediatamente tarefas de prioridade inferior assim que um evento crítico (como a disponibilidade de amostras analógicas) ocorrer.
 
@@ -436,11 +426,10 @@ O provisionamento de recursos na memória SRAM é gerenciado de forma segura e e
 
 A plataforma ThreadX disponibiliza as primitivas de comunicação vitais para que a arquitetura funcional troque dados de maneira segura e livre de condições de corrida:
 
-Semáforos Contadores (tx_semaphore_): Utilizados para o padrão produtor-consumidor. Permitem que a ISR do ADC sinalize a conclusão de uma conversão de forma atômica e não bloqueante, acumulando contagens para que a Thread_Processing as consuma sequencialmente.
+Sinalização Direta de Tarefas / Flags de Eventos (tx_event_flags_): Substituindo os tradicionais semáforos contadores, o sistema utiliza mecanismos de sinalização direta e flags de eventos para sincronização contínua. Isso permite que a ISR do ADC notifique diretamente o término de um ciclo de conversão de forma atômica e não bloqueante, acordando imediatamente a Thread_Trigger para o processamento do buffer sem os overheads de contagem intermediária. Os grupos de flags de eventos também operam de forma independente para que o acionamento assíncrono de botões via ISR notifique a Thread_Menu sobre mudanças de estado da interface.
 
-Mutexes com Herança de Prioridade (tx_mutex_): O RTOS fornece mecanismos de exclusão mútua para proteger a Struct_Config e o Buffer_Plotagem. O diferencial da plataforma ThreadX é o suporte nativo à herança de prioridade (Priority Inheritance), funcionalidade crítica ativada na arquitetura para impedir que a Thread_Processing (alta prioridade) fique eternamente bloqueada caso a Thread_IHM (baixa prioridade) sofra preempção enquanto detém o acesso às variáveis globais.
+Mutexes com Herança de Prioridade (tx_mutex_): O RTOS fornece mecanismos de exclusão mútua para proteger o Buffer_Plotagem. O diferencial da plataforma ThreadX é o suporte nativo à herança de prioridade (Priority Inheritance), funcionalidade crítica ativada na arquitetura para impedir que a Thread_Trigger (alta prioridade) fique bloqueada caso a Thread_Plotagem (média prioridade) sofra preempção enquanto detém o acesso de leitura à estrutura do buffer.
 
-Flags de Eventos (tx_event_flags_): O sistema suporta grupos de flags de 32 bits que operam de forma independente. O acionamento assíncrono de botões via ISR utiliza este serviço para "setar" bits individuais, permitindo que a thread de interface aguarde múltiplos eventos lógicos consolidados em uma única estrutura otimizada.
 
 ### Serviços de Temporização e Timeouts
 
