@@ -41,9 +41,7 @@ Camada de Hardware (Base): Representa os elementos físicos do microcontrolador 
 
 Camada de Drivers e ISRs (Intermediária): Atua como a ponte de abstração entre o silício e o sistema operacional. É composta pelas bibliotecas de baixo nível (TivaWare) para configuração de registradores e pelas Rotinas de Serviço de Interrupção (ISRs do ADC e GPIO). As ISRs são responsáveis por capturar eventos de hardware em tempo mínimo e sinalizá-los para as camadas superiores
 
-Camada de Aplicação e RTOS (Topo): Gerenciada pelo sistema operacional de tempo real ThreadX. É composta por duas threads com responsabilidades bem definidas: a Thread_Processamento (dedicada à busca do trigger e enquadramento matemático) e a Thread_IHM (dedicada à atualização da tela e gerenciamento de configurações). A comunicação entre o hardware e essas threads, bem como a proteção de recursos compartilhados (como os buffers de plotagem e a estrutura de configuração), é orquestrada por objetos IPC do RTOS, como Semáforos, Flags de Evento e Mutexes.
-
-
+Camada de Aplicação e RTOS (Topo): Gerenciada pelo sistema operacional de tempo real ThreadX. É composta por três threads com responsabilidades bem definidas: a Thread_Trigger (dedicada à busca do trigger no buffer do ADC e envio para o buffer de plotagem), a Thread_Plotagem (responsável exclusiva pela renderização do sinal) e a Thread_Menu (dedicada ao gerenciamento de parâmetros e navegação de telas). A comunicação entre o hardware e essas threads, bem como a proteção de recursos compartilhados (como os buffers e a estrutura de configuração), é orquestrada por objetos IPC do RTOS, com Flags de Evento e um Mutex.
 
 Diagrama detalhado:
 
@@ -94,7 +92,6 @@ Componentes da tela de menu:
 - ESCALAS: pensadas para sinais de 10 Hz - 10kHz (2kHz e 5 harmônico):
 - - “Escala vertical”: variações possíveis de +-0.5V. Mínimo 0.5V, máximo 3V.
 - - “Escala horizontal”: conjunto de valores possíveis: {200 us, 400 us, 600 us, 1 ms, 10 ms, 20 ms, 50 ms, 100 ms, 200 ms}.
-- - “taxa de amostragem”: {20, 40, 60, 80, 100, 200, 500, 1k, 1.5k, 2k, 5k, 10k, 15k, 20k}.
 - “Nível Trigger”: {Subida, Descida}.
 - “Borda Trigger”: {0.5V, 1V, 1.5V, 2.0V, 2.5V, 3V}
 - “Voltar”: se pressionado, retorna à tela de visualização da onda.
@@ -116,15 +113,15 @@ O mapeamento entre as arquiteturas física e funcional estabelece a rastreabilid
 A tabela a seguir apresenta uma matriz em que as linhas representam os elementos da arquitetura física (hardware) e as colunas representam os blocos da arquitetura funcional (software/lógica). As células preenchidas indicam qual elemento físico é responsável pela execução ou suporte direto de cada funcionalidade.
 
 
-| Componente | Aquisição e digitalização de sinais | Processamento de sinal (trigger e escalas) | Interface humano-máquina (controles) | Exibição gráfica (renderização) | Temporização e sincronismo do sistema |
+| Componente | Aquisição e digitalização de sinais | Processamento de sinal (trigger) | Interface humano-máquina (menus e controles) | Exibição gráfica (renderização) | Temporização e sincronismo do sistema |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **CPU (ARM Cortex M4)** | Executa driver ADC | Executa `thread_processamento` | Executa `thread_ihm` | Prepara (processa e envia) o buffer para renderizar no LCD | Gerencia o RTOS (mutex, flags, semáforos) |
+| **CPU (ARM Cortex M4)** | Executa driver ADC | Executa `thread_trigger` | Executa `thread_menu` | Executa `thread_plotagem` | Gerencia o RTOS (mutexes, flags, semáforos) |
 | **ADC** | Conversão A/D do sinal de entrada | - | - | - | - |
-| **Timer** | - | - | - | - | Dita cadência de amostragem (dispara a cada $1/f_{amostragem}$ segundos) e dita a cadência de escrita do display (disparado a cada 300 ms) |
+| **Timer** | - | - | Ajustado dinamicamente pela `thread_menu` | - | Dita a cadência de amostragem de acordo com o cálculo automático das escalas |
 | **GPIO** | - | - | Lê estado dos botões e do joystick | Envia os dados ao controlador do LCD | - |
 | **Botões/Joystick (BoosterPack)** | - | - | Interação física do usuário | - | - |
-| **Display LCD** | - | - | - | Apresentação visual (menu e painel de visualização de onda) | - |
-| **Memória RAM** | Armazena vetor de amostras | Armazena variáveis de cálculo (coordenadas de cada amostra) | Armazena flags de evento (de 32 bits) | - | Armazena struct de configuração, mutex e semáforo |
+| **Display LCD** | - | - | Apresentação visual do menu de parâmetros | Apresentação visual do painel de visualização de onda | - |
+| **Memória RAM** | Armazena o `Buffer_ADC` (128 posições) | - | Armazena flags de evento (de 32 bits) | Armazena o `Buffer_Plotagem` | Armazena struct de configuração, semáforo e mutexes (`Mutex_Config`, `Mutex_Plotagem`) |
 
 
 
@@ -198,9 +195,9 @@ Para garantir o isolamento das informações e o controle seguro de concorrênci
 Esta estrutura global armazena o estado atual da interface e os parâmetros operacionais do osciloscópio. Por ser acessada concorrentemente pela Thread_IHM (escrita/leitura) e pela Thread_Processamento (leitura), ela é protegida por um Mutex (Mutex_Config).
 
 A estrutura é composta pelas seguintes variáveis baseadas nas opções do menu:  
-- 7.1escala_vertical: Variável em ponto flutuante (ou enumeração) definindo o ganho (ex: 0.5V a 3.0V).
+- escala_vertical: Variável em ponto flutuante (ou enumeração) definindo o ganho (ex: 0.5V a 3.0V).
 - escala_horizontal: Enumeração mapeando a base de tempo (ex: 200 µs a 200 ms).
-- taxa_amostragem: Inteiro de 32 bits definindo a frequência do Timer (ex: 20 Hz a 20 kHz).
+- taxa_amostragem: Inteiro de 32 bits definindo a frequência do Timer (ex: 20 Hz a 20 kHz), calculada automaticamente de acordo com as escalas.
 - nivel_trigger: Variável em ponto flutuante (ex: 0.5V a 3.0V) para o limiar de disparo.
 - borda_trigger: Enumeração booleana (0 para Descida, 1 para Subida).
 - modo_operacao: Enumeração indicando o estado geral (0 = RUN/Contínuo, 1 = STOP/Hold, 2 = SINGLE_SHOT).  
@@ -211,7 +208,7 @@ Consiste em um vetor alocado estaticamente na SRAM, projetado para atuar como um
 
 - Tipo de dado: uint16_t (pois o ADC do Tiva C possui resolução de 12 bits, necessitando de 2 bytes por amostra).
 
-- Dimensionamento: O tamanho do vetor é definido para reter amostras suficientes que garantam a varredura da tela inteira, mesmo na escala horizontal mais compressiva. Por padrão, define-se um buffer de 2048 posições para permitir a visualização de ciclos completos de frequências mais baixas sem sobrescrever os dados em processamento.
+- Dimensionamento: O tamanho do vetor é fixado em um buffer de 128 posições para o armazenamento ordenado das amostras coletadas pelo periférico.
 
 **Buffer de Plotagem (Buffer_Plotagem)**
 
