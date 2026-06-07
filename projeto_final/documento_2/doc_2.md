@@ -115,32 +115,31 @@ A tabela a seguir apresenta uma matriz em que as linhas representam os elementos
 
 | Componente | Aquisição e digitalização de sinais | Processamento de sinal (trigger) | Interface humano-máquina (menus e controles) | Exibição gráfica (renderização) | Temporização e sincronismo do sistema |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **CPU (ARM Cortex M4)** | Executa driver ADC | Executa `thread_trigger` | Executa `thread_menu` | Executa `thread_plotagem` | Gerencia o RTOS (mutexes, flags, semáforos) |
+| **CPU (ARM Cortex M4)** | Executa driver ADC | Executa `thread_trigger` | Executa `thread_menu` | Executa `thread_plotagem` | Gerencia o RTOS (mutexes e flags) |
 | **ADC** | Conversão A/D do sinal de entrada | - | - | - | - |
 | **Timer** | - | - | Ajustado dinamicamente pela `thread_menu` | - | Dita a cadência de amostragem de acordo com o cálculo automático das escalas |
 | **GPIO** | - | - | Lê estado dos botões e do joystick | Envia os dados ao controlador do LCD | - |
 | **Botões/Joystick (BoosterPack)** | - | - | Interação física do usuário | - | - |
 | **Display LCD** | - | - | Apresentação visual do menu de parâmetros | Apresentação visual do painel de visualização de onda | - |
-| **Memória RAM** | Armazena o `Buffer_ADC` (128 posições) | - | Armazena flags de evento (de 32 bits) | Armazena o `Buffer_Plotagem` | Armazena struct de configuração, semáforo e mutexes (`Mutex_Config`, `Mutex_Plotagem`) |
+| **Memória RAM** | Armazena o `Buffer_ADC` (128 posições) | - | Armazena flags de evento (de 32 bits) | Armazena o `Buffer_Plotagem` | Armazena struct de configuração e mutexes (`Mutex_Config`, `Mutex_Plotagem`) |
 
 
 
 Para justificar as decisões de projeto da matriz acima, detalha-se abaixo como a arquitetura de software (drivers, ISRs, threads e estruturas de dados) opera sobre a arquitetura física para realizar o mapeamento funcional:
 
 - Aquisição e digitalização de sinais (ADC + Timer + RAM + CPU):
-A arquitetura delega a captura de dados ao periférico ADC. O ritmo dessa conversão (taxa de amostragem) é governado estritamente por um timer de hardware para garantir determinismo no período de amostragem. Assim que a conversão finaliza, o hardware aciona a ISR do ADC. O papel da CPU aqui é mínimo e focado em eficiência: a ISR armazena a leitura no vetor de amostras alocado na memória RAM e imediatamente incrementa o semáforo do RTOS.
+A arquitetura delega a captura de dados ao periférico ADC. O ritmo dessa conversão é governado estritamente por um timer de hardware, com a taxa de amostragem calculada de forma automática de acordo com as escalas vertical e horizontal. Assim que a conversão finaliza, o hardware aciona a ISR do ADC. O papel da CPU aqui é mínimo e focado em eficiência: a ISR armazena a leitura no Buffer_ADC (limitado a 128 posições, para cada valor corresponder a um pixel) alocado na memória RAM.
 
 - Processamento de sinal (CPU + RAM):
-A análise, transformação e processamento de dados amostrais ocorre na thread_processamento. Executada pela CPU, esta thread fica bloqueada aguardando o semáforo da ISR. Ao acordar, ela não acessa o hardware diretamente, mas sim o vetor de amostras na RAM. A thread aplica algoritmos matemáticos de busca pelo ponto de trigger (analisando borda e nível) para considerar o ponto a partir do qual o vetor de amostras será considerado e calcula o enquadramento do sinal considerando o ganho vertical e a base de tempo. Para garantir a integridade dos dados durante esses cálculos, a thread utiliza um mutex ao ler a struct de configuração.
+A busca pelo ponto de sincronismo ocorre na thread_trigger. Executada pela CPU, esta thread fica bloqueada aguardando a sinalização de pronto da ISR. Ao acordar, ela não acessa o hardware diretamente, mas sim varre o Buffer_ADC na RAM em busca do trigger. Assim que a condição é satisfeita, os dados são transferidos para o Buffer_Plotagem, que possui um mutex dedicado para evitar condições de corrida.
 - Interface humano-máquina e controles (GPIO + Botões/Joystick + CPU + RAM):
-O mapeamento da IHM utiliza uma abordagem orientada a eventos para otimizar o tempo da CPU. As interações físicas do usuário com os botões e Joystick do BoosterPack geram interrupções de hardware via GPIO. Para evitar gargalos e não prender a CPU, a ISR dos botões é projetada para ser simples: ela realiza apenas o set de um bit específico na variável de flags de eventos (32 bits) localizada na RAM. O gerenciamento real das telas e a execução das rotinas de navegação são postergados para a thread_ihm, que roda no contexto do RTOS, permitindo que o sistema operacional lide com as prioridades.
+O gerenciamento dos menus e o tratamento das entradas do Joystick e botões são realizados pela thread_menu. As interações físicas geram interrupções de hardware via GPIO, que realizam o set de bits específicos no objeto de flags de eventos (EventFlag) na RAM. A thread_menu monitora ativamente essas flags para processar a navegação e ajustes. Ao alterar as escalas, esta thread interage com o driver do Timer para recalcular e atualizar dinamicamente a taxa de amostragem de forma automática. Ela também interage com o driver do LCD e do joystick.
 - Exibição gráfica (CPU + GPIO + Display LCD):
-A representação visual é de responsabilidade da thread_ihm. A CPU coleta os dados processados e formatados, e utiliza o driver do LCD (atuando sobre a GPIO) para escrever os pixels no Display LCD. O sistema garante que essa rotina de redesenho da tela seja disparada a cada 300 ms no modo de operação contínua.
-Temporização e sincronismo do sistema (Timer + CPU + RAM)
+A representation visual do sinal é de responsabilidade da thread_plotagem. Esta thread lê os dados do Buffer_Plotagem e os parâmetros da Struct_Config, utilizando o driver do LCD para desenhar a onda na tela. A tarefa também monitora continuamente a EventFlag para identificar se o usuário emitiu o comando para sair da tela de visualização gráfica.
+- Temporização e sincronismo do sistema (Timer + CPU + RAM)
 Todo o controle de concorrência é gerenciado pelo núcleo do RTOS executado na CPU. A integridade do sistema é garantida pelo isolamento de recursos na RAM:
-O mutex protege a struct de configuração (escala vertical/horizontal, trigger, etc.) contra condições de corrida (race conditions) entre a thread_processamento (que lê) e a thread_ihm (que escreve).
-
-- O semáforo e as flags de evento fornecem o sincronismo temporal entre os eventos de hardware (término do ADC, aperto de botão) e o despertar das threads de software.
+O Mutex_Plotagem protege o Buffer_Plotagem contra sobrescritas indevidas entre a thread de trigger e a thread de plotagem.
+As flags de evento e as notificações diretas fornecem o sincronismo temporal entre os eventos de hardware (término do ADC, aperto de botão) e o despertar das threads de software.
 
 
 ## Arquitetura do Hardware
