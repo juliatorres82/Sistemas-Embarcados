@@ -152,27 +152,7 @@ O núcleo do sistema é o microcontrolador ARM Cortex-M4, que possui capacidade 
 
 Além disso, a CPU também possui RAM estática (SRAM) para alocação dos buffers de amostras de sinal, das pilhas (stacks) individuais das três threads do sistema (`Thread_Trigger`, `Thread_Menu` e `Thread_Plotagem`), além das estruturas de sincronismo do RTOS (flags de evento e o `Mutex_Plotagem`).
 
-### Subsistema de aquisição analógica
-
-Este subsistema é o responsável por traduzir o mundo físico para o digital com precisão determinística, sendo composto por dois periféricos internos do microcontrolador trabalhando em conjunto: o conversor analógico digital (ADC) e o timer.
-
-O conversor analógico digital é utilizado para amostrar o sinal de entrada. Ele será configurado para operar em uma taxa de amostragem capaz de atender ao Teorema de Nyquist (fator de oversampling adequado para reconstrução visual de sinais, em que a frequência de amostragem precisa ser no mínimo o dobro da frequência do sinal de entrada). O conversor opera com uma resolução de 12 bits, garantindo granularidade suficiente para as escalas verticais de tensão na tela: o mapeamento da tensão é proporcional à tensão de referência, sendo dado por $V_{in}/V_{ref} \times 4095$.
-
-Já o timer do hardware será utilizado para gerar interrupções que despertem tarefas periódicas, como o período de amostragem (constante, de 300 ms), bem como para ditar a cadência de conversões analógico-digitais, sendo, então, setado para gerar interrupções a cada $1 \div f_{amostragem}$ segundos.
-
-**Subsistema de interface homem-máquina:**
-
-
-Localizado fisicamente no módulo de expansão (BoosterPack), este subsistema centraliza toda a interação do usuário com o instrumento. Ele é dividido em dois blocos operacionais:
-
-- Módulo de exibição (Display LCD TFT): Uma tela colorida com interface de comunicação serial utilizada para renderizar tanto o traçado da forma de onda (área de plotagem gráfica) quanto os menus de configuração do sistema (escala de tempo, escala de tensão, nível de trigger). A atualização de tela é cadenciada por software para ocorrer a cada 300 ms.
-
-- Módulo de entrada (botões e Joystick): Composto por botões de ação (táteis) e um joystick direcional. Os botões estão conectados a pinos de GPIO configurados para gerar interrupções de hardware (borda de descida/subida). Essas entradas físicas são os gatilhos para a navegação dos menus e alteração da estrutura de configuração do osciloscópio. O eixo do joystick, quando analógico, utiliza canais secundários do ADC; quando digital, compartilha a matriz de GPIOs.
-
-**Gerenciamento de energia e barramentos**
-
-Todo o hardware é alimentado através da conexão USB da placa base, que converte a tensão de 5V para os 3.3V nominais operacionais do microcontrolador e do BoosterPack. A comunicação entre o microcontrolador e o BoosterPack ocorre de forma transparente através de barramentos internos da placa e pinos de expansão padronizados, minimizando a necessidade de roteamento de hardware externo.
-
+## Arquitetura de Software
 
 ### Estruturas de Dados e Variáveis Globais
 
@@ -180,30 +160,43 @@ Para garantir o isolamento das informações e o controle seguro de concorrênci
 
 **Estrutura de Configuração (Struct_Config):**
 
-Esta estrutura global armazena o estado atual da interface e os parâmetros operacionais do osciloscópio. Ela é acessada e modificada de forma orientada a eventos pela `Thread_Menu` (escrita/leitura) e lida de forma concorrente pelas rotinas de processamento e exibição gráfica (`Thread_Trigger` e `Thread_Plotagem`).
-
-A estrutura é composta pelas seguintes variáveis baseadas nas opções do menu:  
-- escala_vertical: Variável em ponto flutuante (ou enumeração) definindo o ganho (ex: 0.5V a 3.0V).
-- escala_horizontal: Enumeração mapeando a base de tempo (ex: 200 µs a 200 ms).
-- nivel_trigger: Variável em ponto flutuante (ex: 0.5V a 3.0V) para o limiar de disparo.
-- borda_trigger: Enumeração booleana (0 para Descida, 1 para Subida).
-- modo_operacao: Enumeração indicando o estado geral (0 = RUN/Contínuo, 1 = STOP/Hold, 2 = SINGLE_SHOT).  
-
-**Buffer de Aquisição (Buffer_ADC)**
-
-Consiste em um vetor alocado estaticamente na SRAM, projetado para atuar como um buffer circular.
-
-- Tipo de dado: uint16_t (pois o ADC da Tiva possui resolução de 12 bits, necessitando de 2 bytes por amostra).
-
-- Dimensionamento: O tamanho do vetor é fixado em um **buffer de 128 posições** (cada posição i do vetor guardará um ponto a ser plotado no mesmo pixel[i] horizontal) para o armazenamento ordenado das amostras coletadas pelo periférico.
+Esta estrutura global armazena o estado atual da interface e os parâmetros operacionais do osciloscópio. Ela é acessada e modificada de forma orientada a eventos pela Thread_Menu (leitura/escrita) e consumida de forma concorrente pelas rotinas de processamento e exibição gráfica (Thread_Trigger e Thread_Plotagem). A estrutura é composta pelas seguintes variáveis baseadas nas opções do menu:
+* escala_vertical: Variável em ponto flutuante (ou enumeração) definindo o ganho de exibição (ex: 0.5V a 3.0V).
+* escala_horizontal: Enumeração mapeando a base de tempo, o que ditará a frequência de amostragem do hardware (ex: 200 µs a 200 ms).
+* nivel_trigger: Variável em ponto flutuante (ex: 0.5V a 3.0V) que define o limiar de disparo.
+* borda_trigger: Variável booleana determinando a condição do gatilho (0 para Descida, 1 para Subida).
+* modo_operacao: Enumeração indicando o estado de captura (0 = RUN/Contínuo, 1 = STOP/Hold, 2 = SINGLE_SHOT).
+* 
+**Timer 1 : o gatilho**
+ Após o usuário setar os valores desejados das escalas e trigger no menu, o timer será ajustado para gerar uma interrupção a cada 1/frequência_amostral segundos. A cada interrupção, um valor será calculado a partir da saída do ADC (explicação do cálculo na próxima seção, *Buffer de Plotagem(Buffer_Plotagem)* e imediatamente adicionado ao buffer. 
 
 **Buffer de Plotagem (Buffer_Plotagem)**
 
-É o vetor de memória compartilhada que contém o quadro final estabilizado e formatado para a tela, sendo protegido pelo Mutex_Plotagem.
-- Tipo de Dado: uint8_t (valores inteiros de 8 bits, já que a coordenada y máxima do display se limita a 127).  
+ O Buffer_Plotagem é um buffer circular de 512 posições que guardará, em cada uma, um ponto. O buffer "ideal" seria de 128 posições (correspondente à largura em pixels do display do BoosterPack). Porém, para obtermos uma margem de erro (caso haja erros ao adquirir pontos ou seja necessário esperar um tempo longo até a captação do trigger), optamos por deixar o buffer maior. 
+ 
+Quanto ao seu funcionamento, em cada posição será armazenado um valor de 8 bits, que corresponderá a uma coordenada y. Para isso, o valor a ser armazenado será calculado a partir da saída do ADC, através proporção entre pixels verticais (de 0 a 127) em relação à resolução do ADC (12 bits), logo, para uma posição i do buffer:
+   - valor_y[i] = valor detectado pelo ADC * 127/4096 ~= valor ADC / 32
+     portanto,
+     valor_pixel = (valor_ADC >> 5) (valor ADC deslocado 5 bits para a direita). 
+     Porém, como a coordenada y=0 fica no TOPO da tela do BoosterPack, enquanto y=127 fica em BAIXO, utilizaremos como fórmula final (apenas para fins de espelhamento):
+        ** valor_y[i] = 127 - (valor_ADC >> 5) **
+     
+Assim que o buffer estiver cheio, serão feitos os seguintes passos:
+ *1 : Ativa-se uma flag (Flag_Cheio) que indica à thread_Trigger que esta pode fazer a leitura.
+ *2 : O Timer 1 se autodesabilita (através do IntDisable() do TivaWare).
 
-- Dimensionamento: O vetor possui exatas 128 posições, correspondendo à largura física em pixels do display do BoosterPack. Cada índice do vetor representa a coordenada x (tempo), e o valor contido no índice representa a coordenada y (tensão já mapeada para a área gráfica de y=16 até y=127).
+**Thread_Trigger: achando o trigger**
+Nesta thread, o buffer será varrido até que se encontre o índice correspondente ao trigger (no pior caso, serão varridas todas as 512 posições, o que, a um clock de 120MHz, levaria um tempo na ordem de microssegundos) e, assim que encontrado, ele "autoriza" a thread_Plotagem (através do put do mutex) a acessar o buffer.
 
+**Thread_Plotagem : criando a interface**
+A thread de plotagem, assim que receber o mutex, iniciará a varredura de 128 pontos consecutivos (a partir do índice do trigger) e plotará, um a um, os pontos na tela. Como os dados do buffer já estão preparados para a plotagem (a ordem de varredura corresponderá à coordenada do pixel horizntal e o próprio dado é o pixel vertical a ser preenchido), a principal tarefa da Thread_Plotagem é **desenhar os pontos na tela**. 
+Esta thread permanecerá maior parte do tempo em sleep: para nos assegurarmos de que ela será acordada exatamente a cada 300 ms (independentemente do seu tempo de execução), setaremos um **segundo timer**, responsável por acordá-la.
+Ao fim do processo de plotagem - isto é, assim que toda a interface gráfica for setada com sucesso - o Timer 1 é **reativado** para que reinicie as ISRs no ADC. 
+
+**Timer 2: Acorda a Thread_Plotagem**
+O timer 2 é a estrutura **de maior prioridade de todo o sistema**. Ele deve gerar uma interrupção que **acorda a Thread_Plotagem** a cada 300 ms. Como verificamos anteorirmente, existe tempo suficiente para que todas as tarefas periódicas aconteçam antes do deadline de 300 ms. Por isso, esse timer estará sempre ativado e terá grau de interrupção máxima.
+
+## Diagramas de atividade: entendendo melhor o funcionamento de cada Thread
 
 ![img12](images/imagem12.jpeg)
 
