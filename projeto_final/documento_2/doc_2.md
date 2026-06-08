@@ -166,7 +166,7 @@ Esta estrutura global armazena o estado atual da interface e os parâmetros oper
 * nivel_trigger: Variável em ponto flutuante (ex: 0.5V a 3.0V) que define o limiar de disparo.
 * borda_trigger: Variável booleana determinando a condição do gatilho (0 para Descida, 1 para Subida).
 * modo_operacao: Enumeração indicando o estado de captura (0 = RUN/Contínuo, 1 = STOP/Hold, 2 = SINGLE_SHOT).
-* 
+  
 **Timer 1 : o gatilho**
  Após o usuário setar os valores desejados das escalas e trigger no menu, o timer será ajustado para gerar uma interrupção a cada 1/frequência_amostral segundos. A cada interrupção, um valor será calculado a partir da saída do ADC (explicação do cálculo na próxima seção, *Buffer de Plotagem(Buffer_Plotagem)* e imediatamente adicionado ao buffer. 
 
