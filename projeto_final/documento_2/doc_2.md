@@ -248,7 +248,6 @@ Matriz de transições e gatilhos assíncronos:
 
 **Planejamento de escalonamento**:
 
-
 O sistema exige um controle temporal determinístico para garantir que as aquisições de sinal ocorram sem jitter e que a interface gráfica obedeça ao tempo de atualização especificado de 300 ms. Para atingir esses requisitos, o planejamento de escalonamento foi desenhado com uma abordagem híbrida, combinando o controlador de interrupções vetorizadas aninhadas (NVIC) do ARM Cortex-M4 para os eventos de hardware, e um escalonador preemptivo baseado em prioridades provido pelo ThreadX RTOS para as tarefas de software:
 
 **MAPEAMENTO DE PRIORIDADES DE HARDWARE**:
@@ -258,13 +257,13 @@ ISR de botões/joystick via GPIO (prioridade secundária de hardware): recebe um
 
 **MAPEAMENTO DE PRIORIDADES DE SOFTWARE**:
 
-As tarefas gerenciadas pelo sistema operacional utilizam escalonamento preemptivo rigoroso. Definindo como maior prioridade as tarefas setadas com os menores números, o mapeamento foi definido da seguinte maneira:
+As tarefas gerenciadas pelo sistema operacional utilizam escalonamento preemptivo  da seguinte maneira: 
 
-- Thread_Trigger (prioridade RTOS ALTA - nível 5): É a tarefa mais crítica do software. Sua missão é esvaziar o Buffer_ADC e calcular o ponto de trigger. Precisa de prioridade elevada para garantir o esvaziamento do buffer antes que novas amostras do ADC causem transbordamento.
+- Thread_Trigger (prioridade MÉDIA): Como a sua tarefa é de esvaziar o Buffer_ADC e calcular o ponto de trigger. Precisa de prioridade maior wque a de Thread de Plotagem para garantir o esvaziamento do buffer antes que novas amostras do ADC causem transbordamento.
 
-- Thread_Plotagem (prioridade RTOS MÉDIA - nível 10): Responsável pela atualização contínua e renderização do sinal elétrico na tela. Possui prioridade intermediária para garantir estabilidade visual na onda, operando de forma independente da lógica de menus.
+- Thread_Plotagem (prioridade MENOR): Responsável pela atualização contínua e renderização do sinal elétrico na tela. Possui prioridade menor para garantir estabilidade visual na onda. Como seus dados dependem diretamente das outras duas threads, elas têm maior prioridade de preempção para que os dados mostrados não estejam equivocados.
 
-- Thread_Menu (prioridade RTOS BAIXA - nível 11): Gerencia a navegação e alterações de parâmetros do sistema. Como as interações do usuário ocorrem em escala de milissegundos humanos, atrasos residuais não causam impacto na percepção visual da interface, permitindo que a tarefa seja preemptada pelas threads de processamento e plotagem.
+- Thread_Menu (prioridade MAIS ALTA): Gerencia a navegação e alterações de parâmetros do sistema. Como aela é quem definirá os parâmetros globais utilizados no processamento de todas as outras threads, ela deverá ter a prioridade MAIS ALTA.
 
 
 **TRATAMENTO DE ANOMALIAS DE ESCALONAMENTO (INVERSÃO DE PRIORIDADE)**:
