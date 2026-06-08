@@ -214,12 +214,6 @@ Nestes diagramas, mostramos como funcionará a aquisição de dados e plotagem d
 
 ![img10](images/imagem10.jpeg)
 
-Este segundo diagrama ilustra o comportamento da interface de usuário, modelada como uma Máquina de Estados Finitos (FSM) que reage a estímulos mistos. O núcleo desta arquitetura é a espera por flags de evento associada a um timeout absoluto de 300 milissegundos. Esta decisão de design permite uma ramificação condicional eficiente:
-Em caso de evento de hardware: a thread acorda instantaneamente para processar a navegação do usuário, alterando o estado da interface (menu ou de visualização de onda) ou aplicando novas configurações globais. Destaca-se no fluxo a capacidade da thread de atuar na malha de controle do hardware, reconfigurando diretamente os registradores do Timer de amostragem quando a escala de tempo é alterada.
-
-
-Em caso de esgotamento de tempo (timeout): o fluxo assume sua função periódica de renderização gráfica. Dependendo do estado atual da FSM, a tarefa solicita os recursos protegidos apropriados e envia a matriz de pixels correspondente (interface ou onda capturada) via barramento para o display LCD, garantindo que a taxa de atualização exigida pelos requisitos do sistema seja estritamente cumprida.
-
 
 Diagrama de Estados
 
