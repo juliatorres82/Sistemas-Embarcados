@@ -206,12 +206,14 @@ Consiste em um vetor alocado estaticamente na SRAM, projetado para atuar como um
 - Dimensionamento: O vetor possui exatas 128 posições, correspondendo à largura física em pixels do display do BoosterPack. Cada índice do vetor representa a coordenada x (tempo), e o valor contido no índice representa a coordenada y (tensão já mapeada para a área gráfica de y=16 até y=127).
 
 
-![img7](images/imagem7.png)
+![img12](images/imagem12.jpeg)
+![img11](images/imagem11.jpeg)
+
 
 Neste diagrama, detalhamos o motor matemático do osciloscópio; o fluxo demonstra que a thread prioriza a economia de processamento, permanecendo em estado de suspensão (blocked) até que as conversões analógicas justifiquem seu despertar via sinalização direta da ISR. O diagrama evidencia o rigor no tratamento de seções críticas: após realizar a varredura do buffer em busca do ponto de trigger e processar o enquadramento do sinal, o fluxo é concluído com a aquisição do Mutex_Plotagem, garantindo que a transcrição das coordenadas formatadas para a memória de vídeo ocorra sem riscos de corrupção de dados.
 
 
-![img8](images/imagem8.png)
+![img10](images/imagem10.jpeg)
 
 Este segundo diagrama ilustra o comportamento da interface de usuário, modelada como uma Máquina de Estados Finitos (FSM) que reage a estímulos mistos. O núcleo desta arquitetura é a espera por flags de evento associada a um timeout absoluto de 300 milissegundos. Esta decisão de design permite uma ramificação condicional eficiente:
 Em caso de evento de hardware: a thread acorda instantaneamente para processar a navegação do usuário, alterando o estado da interface (menu ou de visualização de onda) ou aplicando novas configurações globais. Destaca-se no fluxo a capacidade da thread de atuar na malha de controle do hardware, reconfigurando diretamente os registradores do Timer de amostragem quando a escala de tempo é alterada.
