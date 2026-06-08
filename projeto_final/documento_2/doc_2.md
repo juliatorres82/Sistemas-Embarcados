@@ -221,7 +221,7 @@ Além disso, essa thread passa  maior parte do tempo suspensa e só consome proc
 
 A especificação detalhada dos estados lógicos, eventos de gatilho e ações associadas que guiam a execução da FSM da interface é apresentada a seguir:
 
-![img9](images/imagem9.png)
+![img9](images/maq_estado_atualizada.png)
 
 
 Especificação dos Estados:
