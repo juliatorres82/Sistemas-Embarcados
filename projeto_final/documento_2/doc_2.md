@@ -168,7 +168,14 @@ Esta estrutura global armazena o estado atual da interface e os parâmetros oper
 * modo_operacao: Enumeração indicando o estado de captura (0 = RUN/Contínuo, 1 = STOP/Hold, 2 = SINGLE_SHOT).
   
 **Timer 1 : o gatilho**
- Após o usuário setar os valores desejados das escalas e trigger no menu, o timer será ajustado para gerar uma interrupção a cada 1/frequência_amostral segundos. A cada interrupção, um valor será calculado a partir da saída do ADC (explicação do cálculo na próxima seção, *Buffer de Plotagem(Buffer_Plotagem)* e imediatamente adicionado ao buffer. 
+O sistema de amostragem opera de forma contínua e ininterrupta (free-running). O Timer de hardware é configurado pela Thread_Menu para gerar interrupções periódicas com base na escala horizontal selecionada pelo usuário
+
+A frequência do timer (frequência amostral) será dada por:
+
+tempo total de tela = escala horizontal $\times\$ 8 .
+frequência timer = 1 $\div (128  $\times\$ tempo total de tela)$
+
+A cada interrupção, a ISR ADC coleta a amostra analógica, realiza a conversão e a salva no Buffer_ADC, que atua como uma **memória circular**. Este processo ocorre estritamente em background com alta prioridade, garantindo que o sinal de entrada esteja sempre sendo digitalizado e atualizado na memória, independentemente das rotinas de interface gráfica.
 
 **Buffer de Plotagem (Buffer_Plotagem)**
 
@@ -180,28 +187,16 @@ Quanto ao seu funcionamento, em cada posição será armazenado um valor de 8 bi
      valor_pixel = (valor_ADC >> 5) (valor ADC deslocado 5 bits para a direita). 
      Porém, como a coordenada y=0 fica no TOPO da tela do BoosterPack, enquanto y=127 fica em BAIXO, utilizaremos como fórmula final (apenas para fins de espelhamento):
         ** valor_y[i] = 127 - (valor_ADC >> 5) **
-     
-Assim que o buffer estiver cheio, serão feitos os seguintes passos:
-
- *1 : Ativa-se uma flag (Flag_Cheio) que indica à thread_Trigger que esta pode fazer a leitura.
- 
- *2 : O Timer 1 se autodesabilita (através do IntDisable() do TivaWare).
 
 **Thread_Trigger: achando o trigger**
 
-Nesta thread, o buffer será varrido até que se encontre o índice correspondente ao trigger (no pior caso, serão varridas todas as 512 posições, o que, a um clock de 120MHz, levaria um tempo na ordem de microssegundos) e, assim que encontrado, ele "autoriza" a thread_Plotagem (através do put do mutex) a acessar o buffer.
+A Thread_Trigger atua como a ponte de processamento assíncrono do sistema. Ela varre continuamente os dados brutos presentes no Buffer_ADC em busca de uma amostra que satisfaça as condições de disparo (trigger de nível e borda) definidas na Struct_Config. Assim que o evento de sincronismo é detectado, a thread solicita acesso exclusivo ao Mutex_Plotagem. Uma vez concedido o bloqueio, ela copia 128 amostras consecutivas (a partir do ponto de gatilho) para o Buffer_Plotagem, liberando o Mutex logo em seguida. Esta rotina garante que apenas janelas de sinal válidas e alinhadas sejam repassadas para a etapa de renderização.
 
 **Thread_Plotagem : criando a interface**
 
-A thread de plotagem, assim que receber o mutex, iniciará a varredura de 128 pontos consecutivos (a partir do índice do trigger) e plotará, um a um, os pontos na tela. Como os dados do buffer já estão preparados para a plotagem (a ordem de varredura corresponderá à coordenada do pixel horizntal e o próprio dado é o pixel vertical a ser preenchido), a principal tarefa da Thread_Plotagem é **desenhar os pontos na tela**. 
-Esta thread permanecerá maior parte do tempo em sleep: para nos assegurarmos de que ela será acordada exatamente a cada 300 ms (independentemente do seu tempo de execução), setaremos um **segundo timer**, responsável por acordá-la.
-Ao fim do processo de plotagem - isto é, assim que toda a interface gráfica for setada com sucesso - o Timer 1 é **reativado** para que reinicie as ISRs no ADC. 
+A Thread_Plotagem é responsável pela atualização do display do BoosterPack, operando de forma totalmente desacoplada da aquisição de dados. O RTOS gerencia esta rotina para que ela seja executada rigorosamente a cada 300 ms. Ao despertar, a thread solicita o Mutex_Plotagem para garantir a integridade dos dados durante a leitura. Ela então varre os 128 pontos do Buffer_Plotagem e envia os comandos de desenho via barramento SPI para o Driver LCD. Como o buffer de plotagem contém sempre uma "fotografia" estável da onda (preparada previamente pela Thread_Trigger), o desenho final na tela não sofre oscilações, cumprindo o requisito de atualização visual sem interferir na coleta contínua de amostras.
 
-**Timer 2: Acorda a Thread_Plotagem**
-
-O timer 2 é a estrutura **de maior prioridade de todo o sistema**. Ele deve gerar uma interrupção que **acorda a Thread_Plotagem** a cada 300 ms. Como verificamos anteorirmente, existe tempo suficiente para que todas as tarefas periódicas aconteçam antes do deadline de 300 ms. Por isso, esse timer estará sempre ativado e terá grau de interrupção máxima.
-
-## Diagramas de atividade: entendendo melhor o funcionamento de cada Thread
+### Diagramas de atividade: entendendo melhor o funcionamento de cada Thread
 
 ![img12](images/imagem12.jpeg)
 
@@ -216,6 +211,9 @@ Este diagrama descreve a rotina responsável pela atualização visual contínua
  
 Além disso, essa thread passa  maior parte do tempo suspensa e só consome processamento quando uma flag sinaliza que o usuário **interagiu com os botões ou o joystick**. Ao ser acionada, ela decodifica a direção do movimento, orienta as frequências de captação de dados, o nível de trigger, as escalas (todas as variáveis **globais** do sistema) e, se necessário, atua diretamente no hardware para reconfigurar a frequência do timer para novas ISRs para AMOSTRAGEM. 
 
+### Diagramas de tempo:
+
+![diagrama](images/diagrama_tempo.png)
 
 A especificação detalhada dos estados lógicos, eventos de gatilho e ações associadas que guiam a execução da FSM da interface é apresentada a seguir:
 
@@ -231,7 +229,7 @@ Especificação dos Estados:
 
 - Menu-Edição: Estado em que um parâmetro específico foi isolado para modificação. O sistema restringe a atuação do joystick ao eixo horizontal, aplicando limites máximos e mínimos específicos para cada tipo de grandeza (Volts, segundos ou Hertz) para evitar overflow ou configurações inválidas de registradores.
 
-Matriz de transições e gatilhos assíncronos:
+**Matriz de transições e gatilhos assíncronos**:
 
 - As transições de estado são estritamente orientadas a eventos e disparadas pelas rotinas de interrupção de GPIO, que notificam a thread através do objeto Flags_Botoes do RTOS:
 
