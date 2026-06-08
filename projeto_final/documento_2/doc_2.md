@@ -228,7 +228,7 @@ Mais detalhadamente:
 ### Diagrama de Estados:
 A especificação detalhada dos estados lógicos, eventos de gatilho e ações associadas que guiam a execução da FSM da interface é apresentada a seguir:
 
-![img9](images/maq_estado_atualizada.png)
+![img9](images/maq_estado3.png)
 
 
 Especificação dos Estados:
