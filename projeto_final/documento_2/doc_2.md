@@ -185,7 +185,6 @@ Esta estrutura global armazena o estado atual da interface e os parâmetros oper
 A estrutura é composta pelas seguintes variáveis baseadas nas opções do menu:  
 - escala_vertical: Variável em ponto flutuante (ou enumeração) definindo o ganho (ex: 0.5V a 3.0V).
 - escala_horizontal: Enumeração mapeando a base de tempo (ex: 200 µs a 200 ms).
-- taxa_amostragem: Inteiro de 32 bits definindo a frequência do Timer (ex: 20 Hz a 20 kHz), calculada automaticamente de acordo com as escalas.
 - nivel_trigger: Variável em ponto flutuante (ex: 0.5V a 3.0V) para o limiar de disparo.
 - borda_trigger: Enumeração booleana (0 para Descida, 1 para Subida).
 - modo_operacao: Enumeração indicando o estado geral (0 = RUN/Contínuo, 1 = STOP/Hold, 2 = SINGLE_SHOT).  
@@ -194,9 +193,9 @@ A estrutura é composta pelas seguintes variáveis baseadas nas opções do menu
 
 Consiste em um vetor alocado estaticamente na SRAM, projetado para atuar como um buffer circular.
 
-- Tipo de dado: uint16_t (pois o ADC do Tiva C possui resolução de 12 bits, necessitando de 2 bytes por amostra).
+- Tipo de dado: uint16_t (pois o ADC da Tiva possui resolução de 12 bits, necessitando de 2 bytes por amostra).
 
-- Dimensionamento: O tamanho do vetor é fixado em um buffer de 128 posições para o armazenamento ordenado das amostras coletadas pelo periférico.
+- Dimensionamento: O tamanho do vetor é fixado em um **buffer de 128 posições** (cada posição i do vetor guardará um ponto a ser plotado no mesmo pixel[i] horizontal) para o armazenamento ordenado das amostras coletadas pelo periférico.
 
 **Buffer de Plotagem (Buffer_Plotagem)**
 
@@ -210,7 +209,7 @@ Consiste em um vetor alocado estaticamente na SRAM, projetado para atuar como um
 ![img11](images/imagem11.jpeg)
 
 
-Neste diagrama, detalhamos o motor matemático do osciloscópio; o fluxo demonstra que a thread prioriza a economia de processamento, permanecendo em estado de suspensão (blocked) até que as conversões analógicas justifiquem seu despertar via sinalização direta da ISR. O diagrama evidencia o rigor no tratamento de seções críticas: após realizar a varredura do buffer em busca do ponto de trigger e processar o enquadramento do sinal, o fluxo é concluído com a aquisição do Mutex_Plotagem, garantindo que a transcrição das coordenadas formatadas para a memória de vídeo ocorra sem riscos de corrupção de dados.
+Nestes diagramas, mostramos como funcionará a aquisição de dados e plotagem deles pelo osciloscópio; 
 
 
 ![img10](images/imagem10.jpeg)
