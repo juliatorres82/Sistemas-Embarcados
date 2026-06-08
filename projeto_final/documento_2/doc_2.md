@@ -206,16 +206,18 @@ Consiste em um vetor alocado estaticamente na SRAM, projetado para atuar como um
 
 
 ![img12](images/imagem12.jpeg)
+
+O diagrama ilustra o fluxo de processamento e avaliação do sinal na Thread_Trigger. O papel desta thread é buscar as amostras brutas provenientes do ADC e cruzá-las com as configurações de trigger (nível e borda) definidas pelo usuário. Se a condição de disparo for atingida — ou se o equipamento estiver em modo de run (auto) —, a thread adquire acesso exclusivo ao buffer de plotagem (utilizando um Mutex para evitar corrupção de dados), prepara as coordenadas finais da onda e libera o recurso. Caso a condição não seja validada, ela simplesmente aguarda a próxima janela de dados.
+
 ![img11](images/imagem11.jpeg)
 
-
-Nestes diagramas, mostramos como funcionará a aquisição de dados e plotagem deles pelo osciloscópio; 
-
+Este diagrama descreve a rotina responsável pela atualização visual contínua do osciloscópio na Thread_Plotagem. Para garantir a eficiência do RTOS, esta thread permanece em **estado de bloqueio** e desperta periodicamente a cada 300ms (ou quando sinalizada por um evento de alteração de modo). Ao despertar, ela consulta os parâmetros atuais de exibição, solicita o Mutex para realizar uma leitura segura do buffer já consolidado pela rotina de trigger e, em seguida, envia os comandos de renderização ao driver do display LCD, redesenhando o grid de fundo e atualizando o formato da onda na tela do BoosterPack.
 
 ![img10](images/imagem10.jpeg)
 
+ 
+Além disso, essa thread passa  maior parte do tempo suspensa e só consome processamento quando uma flag sinaliza que o usuário **interagiu com os botões ou o joystick**. Ao ser acionada, ela decodifica a direção do movimento, orienta as frequências de captação de dados, o nível de trigger, as escalas (todas as variáveis **globais** do sistema) e, se necessário, atua diretamente no hardware para reconfigurar a frequência do timer para novas ISRs para AMOSTRAGEM. 
 
-Diagrama de Estados
 
 A especificação detalhada dos estados lógicos, eventos de gatilho e ações associadas que guiam a execução da FSM da interface é apresentada a seguir:
 
