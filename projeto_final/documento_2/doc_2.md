@@ -182,18 +182,23 @@ Quanto ao seu funcionamento, em cada posição será armazenado um valor de 8 bi
         ** valor_y[i] = 127 - (valor_ADC >> 5) **
      
 Assim que o buffer estiver cheio, serão feitos os seguintes passos:
+
  *1 : Ativa-se uma flag (Flag_Cheio) que indica à thread_Trigger que esta pode fazer a leitura.
+ 
  *2 : O Timer 1 se autodesabilita (através do IntDisable() do TivaWare).
 
 **Thread_Trigger: achando o trigger**
+
 Nesta thread, o buffer será varrido até que se encontre o índice correspondente ao trigger (no pior caso, serão varridas todas as 512 posições, o que, a um clock de 120MHz, levaria um tempo na ordem de microssegundos) e, assim que encontrado, ele "autoriza" a thread_Plotagem (através do put do mutex) a acessar o buffer.
 
 **Thread_Plotagem : criando a interface**
+
 A thread de plotagem, assim que receber o mutex, iniciará a varredura de 128 pontos consecutivos (a partir do índice do trigger) e plotará, um a um, os pontos na tela. Como os dados do buffer já estão preparados para a plotagem (a ordem de varredura corresponderá à coordenada do pixel horizntal e o próprio dado é o pixel vertical a ser preenchido), a principal tarefa da Thread_Plotagem é **desenhar os pontos na tela**. 
 Esta thread permanecerá maior parte do tempo em sleep: para nos assegurarmos de que ela será acordada exatamente a cada 300 ms (independentemente do seu tempo de execução), setaremos um **segundo timer**, responsável por acordá-la.
 Ao fim do processo de plotagem - isto é, assim que toda a interface gráfica for setada com sucesso - o Timer 1 é **reativado** para que reinicie as ISRs no ADC. 
 
 **Timer 2: Acorda a Thread_Plotagem**
+
 O timer 2 é a estrutura **de maior prioridade de todo o sistema**. Ele deve gerar uma interrupção que **acorda a Thread_Plotagem** a cada 300 ms. Como verificamos anteorirmente, existe tempo suficiente para que todas as tarefas periódicas aconteçam antes do deadline de 300 ms. Por isso, esse timer estará sempre ativado e terá grau de interrupção máxima.
 
 ## Diagramas de atividade: entendendo melhor o funcionamento de cada Thread
