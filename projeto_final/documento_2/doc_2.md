@@ -211,10 +211,21 @@ Este diagrama descreve a rotina responsável pela atualização visual contínua
  
 Além disso, essa thread passa  maior parte do tempo suspensa e só consome processamento quando uma flag sinaliza que o usuário **interagiu com os botões ou o joystick**. Ao ser acionada, ela decodifica a direção do movimento, orienta as frequências de captação de dados, o nível de trigger, as escalas (todas as variáveis **globais** do sistema) e, se necessário, atua diretamente no hardware para reconfigurar a frequência do timer para novas ISRs para AMOSTRAGEM. 
 
-### Diagramas de tempo:
+### Diagrama de tempo:
+
+A evolução temporal do sistema ocorrerá da seguinte forma:
 
 ![diagrama](images/diagrama_tempo.png)
 
+Mais detalhadamente:
+
+* **Aquisição em background (t = 0 ms)**: o conversor ADC e o Timer operam de forma ininterrupta na camada de hardware. O Buffer_ADC é atualizado continuamente, independentemente do estado das threads do sistema, garantindo que não haja perda de amostras físicas ou "tempos mortos" de aquisição.
+  
+* **Detecção e alinhamento do sinal (t ≈ 10 ms a 80 ms):** a Thread_Trigger atua ativamente sobre os dados recém-coletados. Ao identificar a condição de disparo (nível e borda), a rotina aguarda intencionalmente que o ADC preencha as 128 posições subsequentes ao índice encontrado. Essa espera garante que a onda copiada seja formada por dados inéditos e íntegros. Em seguida, a rotina solicita o bloqueio do recurso (tx_mutex_get), transfere os dados alinhados para o Buffer_Plotagem e entra em estado de suspensão temporária.
+
+* **Renderização Assíncrona (t = 300 ms):*** orientada pelo temporizador do próprio RTOS, a Thread_Plotagem desperta a cada 300 ms. Para garantir a segurança da memória durante a leitura, ela solicita o acesso ao Mutex_Plotagem. Uma vez concedido, a thread consome os dados consolidados e executa as rotinas de comunicação SPI para atualizar o grid e o oscilograma no display LCD. Ao finalizar a transmissão, a tarefa retorna ao estado de sleep (não ocupa a CPU) até o início do próximo ciclo.
+
+### Diagrama de Estados:
 A especificação detalhada dos estados lógicos, eventos de gatilho e ações associadas que guiam a execução da FSM da interface é apresentada a seguir:
 
 ![img9](images/maq_estado_atualizada.png)
