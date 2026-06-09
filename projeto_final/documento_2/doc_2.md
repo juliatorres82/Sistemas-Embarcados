@@ -21,7 +21,7 @@ O presente trabalho dá continuidade e baseia-se diretamente na "Documentação 
 A arquitetura funcional do osciloscópio digital descreve as operações lógicas necessárias para transformar o fenômeno elétrico em informações visuais, abstraindo as implementações físicas de hardware e software. Conforme ilustrado no diagrama, o sistema interage com dois atores externos: o circuito gerador do sinal e o usuário. 
 
 
-![img1](images/imagem1.png)
+![img1](images/arquitetura_funcional.png)
 
 
 Internamente, as responsabilidades lógicas do sistema são divididas em três grandes blocos:
