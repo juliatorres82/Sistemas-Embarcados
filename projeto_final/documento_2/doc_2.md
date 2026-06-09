@@ -45,7 +45,7 @@ Camada de Aplicação e RTOS (Topo): Gerenciada pelo sistema operacional de temp
 
 Diagrama detalhado:
 
-![img3](images/imagem3.png)
+![img3](images/arquitetura_fisica.png)
 
 
 O fluxo de dados no diagrama evidencia as requisições de controle fluindo de forma descendente (das threads para os drivers e hardware) e os eventos de resposta fluindo de forma ascendente (do hardware repassando as interrupções para o RTOS).
