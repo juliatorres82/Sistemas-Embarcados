@@ -91,7 +91,7 @@ Componentes da tela de menu:
 - Corpo da lista (y = 16 px a 127 px ): Área destinada à lista de parâmetros editáveis. Cada linha de texto ocupa aproximadamente 14 pixels de altura, permitindo os 5 itens da lista visíveis simultaneamente; os itens serão: 
 - ESCALAS: pensadas para sinais de 10 Hz - 10kHz (2kHz e 5 harmônico):
 - - “Escala vertical”: variações possíveis de +-0.5V. Mínimo 0.5V, máximo 3V.
-- - “Escala horizontal”: conjunto de valores possíveis: {200 us, 400 us, 600 us, 1 ms, 10 ms, 20 ms, 50 ms, 100 ms, 200 ms}.
+- - “Escala horizontal”: conjunto de valores possíveis: {100 us, 200 us, 500 us, 1 ms, 10 ms, 20 ms, 50 ms, 100 ms, 200 ms}.
 - “Nível Trigger”: {Subida, Descida}.
 - “Borda Trigger”: {0.5V, 1V, 1.5V, 2.0V, 2.5V, 3V}
 - “Voltar”: se pressionado, retorna à tela de visualização da onda.
