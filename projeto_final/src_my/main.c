@@ -6,6 +6,7 @@
 #include "driverlib/gpio.h"
 #include "inc/hw_memmap.h"
 #include "buffer_circular.h"
+#include "config.h"
 
 TX_THREAD thread_plotagem, thread_trigger, thread_menu;
 TX_BYTE_POOL my_byte_pool;
@@ -13,25 +14,32 @@ TX_MUTEX mutex_adc;
 TX_EVENT_FLAGS_GROUP flags_botao;
 uint32_t SystemClock;
 
-enum Mode
+// essa tabela serve para realizarmos uma conversao rapida do ENUM para o valor real
+const float LUT_EscalaVertical[VOLTS_MAX_OPTIONS] = 
 {
-		RUN = 0,
-		STOP = 1,
-		SINGLE_SHOT = 2
+    0.5f,  // Índice 0 (VOLTS_0_5)
+    1.0f,  // Índice 1 (VOLTS_1_0)
+    1.5f,  // Índice 2 (VOLTS_1_5)
+    2.0f,  // Índice 3 (VOLTS_2_0)
+    2.5f,  // Índice 4 (VOLTS_2_5)
+    3.0f   // Índice 5 (VOLTS_3_0)
 };
 
-typedef struct struct_Config
+// guarda o valor real da escala em microssegundos
+const uint32_t LUT_EscalaHorizontal_us[TIMEBASE_MAX_OPTIONS] = 
 {
-		float escala_vertical;
-		int escala_horizontal;
-		float nivel_triger;
-		int ordem_grandeza;
-		bool borda_trigger;
-		enum Mode modo_atual;
-} Config;
+    100,      // TIMEBASE_100US
+    200,      // TIMEBASE_200US
+    500,      // TIMEBASE_500US
+    1000,     // TIMEBASE_1MS
+    2000,     // TIMEBASE_2MS
+    5000,     // TIMEBASE_5MS
+    10000,    // TIMEBASE_10MS
+    20000,    // TIMEBASE_20MS
+    50000     // TIMEBASE_50MS
+};
 
 
-// prototipo da função da thread
 void thread_menu_entry(ULONG thread_input);
 void thread_trigger_entry(ULONG thread_input);
 void thread_plotagem_entry(ULONG thread_input);
@@ -88,20 +96,43 @@ void tx_application_define(void *first_unused_memory)
 
 void thread_menu_entry(ULONG thread_input)
 {
-		// A API do ThreadX exige o parâmetro 'thread_input', mas como não vamos usar,
-    // fazemos um cast para void
     (void)thread_input;
+		
+		// 1. Declara variaveis:
+		// variaveis de estado: EDICAO e NAVEGACAO
+		// indice do cursor:
+		/*
+		Escala Vertical = 0
+		Escala Horizontal = 1
+		Nivel Trigger = 2
+		Borda Trigger = 3
+		*/
+	
+		// invocar funcoes para desenhar o fundo estatico de menu
 		while(1)
 		{
+			// 2. Le as variaveis de struc_config global e apresenta na tela
 			
-			// apresenta a tela com os valores da strug_config
+			// 3. Começa no estado NAVEGACAO:	
+
+			// DAQUI PARA BAIXO NAO CONFIE, meu cerebro cansou... vou dormir, amanhã revejo!!!
 			
 			// ESTADO: MENU-NAVEGAÇÃO
 			// Thread faz get no Flags_botões
 					// Ve se o botão foi setado
-							// Se sim, muda para o estado Menu edição 
+							// Se sim, muda para o estado MENU-EDIÇÃO 
 							// Se não, verifica o JoiStick
-									
+								// Se moveu para cima: vai para a opção de cima
+								// Se moveu para baixo: vai para a opção de baixo
+			
+			// ESTADO: MENU-NAVEGAÇÃO
+			// Ve
+			// Thread faz get no Flags_botões
+					// Ve se o botão foi setado
+							// Se sim, muda para o estado MENU-EDIÇÃO 
+							// Se não, verifica o JoiStick
+								// Se moveu para cima: vai para a opção de cima
+								// Se moveu para baixo: vai para a opção de baixo
 			
 			// ESTADO: MENU-EDIÇÃO
 			// Verifica o JoyStick

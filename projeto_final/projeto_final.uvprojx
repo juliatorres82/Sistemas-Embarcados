@@ -385,9 +385,24 @@
           <GroupName>src_my</GroupName>
           <Files>
             <File>
+              <FileName>config.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>.\src_my\config.h</FilePath>
+            </File>
+            <File>
+              <FileName>buffer_circular.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\src_my\buffer_circular.c</FilePath>
+            </File>
+            <File>
+              <FileName>buffer_circular.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>.\src_my\buffer_circular.h</FilePath>
+            </File>
+            <File>
               <FileName>main.c</FileName>
               <FileType>1</FileType>
-              <FilePath>.\main.c</FilePath>
+              <FilePath>.\src_my\main.c</FilePath>
             </File>
           </Files>
         </Group>
