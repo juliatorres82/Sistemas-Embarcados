@@ -14,6 +14,11 @@ typedef enum {
 } Mode;
 
 typedef enum {
+    BORDA_DESCIDA = 0,
+    BORDA_SUBIDA = 1
+} TipoBorda;
+
+typedef enum {
     TIMEBASE_100US = 0,
     TIMEBASE_200US = 1,
     TIMEBASE_500US = 2,
@@ -38,7 +43,7 @@ typedef struct {
     EscalaVertical escala_vertical;
     EscalaHorizontal escala_horizontal;
     float nivel_trigger;
-    bool borda_trigger;
+    TipoBorda borda_trigger;
     Mode modo_atual;
 } Config;
 

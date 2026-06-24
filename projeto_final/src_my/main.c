@@ -7,12 +7,20 @@
 #include "inc/hw_memmap.h"
 #include "buffer_circular.h"
 #include "config.h"
+#define FLAG_BOTAO_1 0x01
+#define FLAG_BOTAO_2 0x02
+#define FLAG_RETOMAR_PLOTAGEM 0x04
 
 TX_THREAD thread_plotagem, thread_trigger, thread_menu;
 TX_BYTE_POOL my_byte_pool;
 TX_MUTEX mutex_adc;
 TX_EVENT_FLAGS_GROUP flags_botao;
 uint32_t SystemClock;
+
+typedef enum {
+    MENU_NAVEGACAO,
+    MENU_EDICAO
+} EstadoMenu;
 
 // essa tabela serve para realizarmos uma conversao rapida do ENUM para o valor real
 const float LUT_EscalaVertical[VOLTS_MAX_OPTIONS] = 
@@ -25,7 +33,7 @@ const float LUT_EscalaVertical[VOLTS_MAX_OPTIONS] =
     3.0f   // Índice 5 (VOLTS_3_0)
 };
 
-// guarda o valor real da escala em microssegundos
+// serve para realizarmos uma conversao rapida do ENUM para o valor real em microssegundos
 const uint32_t LUT_EscalaHorizontal_us[TIMEBASE_MAX_OPTIONS] = 
 {
     100,      // TIMEBASE_100US
@@ -44,18 +52,22 @@ void thread_menu_entry(ULONG thread_input);
 void thread_trigger_entry(ULONG thread_input);
 void thread_plotagem_entry(ULONG thread_input);
 
+Config configuracao_global;
+
 int main(void)
 {
+		configuracao_global.escala_vertical = VOLTS_1_0;
+    configuracao_global.escala_horizontal = TIMEBASE_1MS; 
+    configuracao_global.nivel_trigger = 1.5f;             
+    configuracao_global.borda_trigger = BORDA_SUBIDA;     
+    configuracao_global.modo_atual = RUN;
+	
 		// Configuração do clock
     SystemClock = SysCtlClockFreqSet((SYSCTL_XTAL_25MHZ | 
                                       SYSCTL_OSC_MAIN | 
                                       SYSCTL_USE_PLL | 
                                       SYSCTL_CFG_VCO_480), 120000000);
 
-		// Configuração do periférico
-    SysCtlPeripheralEnable(SYSCTL_PERIPH_GPION);
-    while(!SysCtlPeripheralReady(SYSCTL_PERIPH_GPION)); // Espera a porta ligar
-    GPIOPinTypeGPIOOutput(GPIO_PORTN_BASE, GPIO_PIN_1);
 
 		// Passando controle para o kernel
     tx_kernel_enter();
@@ -98,47 +110,150 @@ void thread_menu_entry(ULONG thread_input)
 {
     (void)thread_input;
 		
-		// 1. Declara variaveis:
-		// variaveis de estado: EDICAO e NAVEGACAO
-		// indice do cursor:
-		/*
+		EstadoMenu estado_atual = MENU_NAVEGACAO;
+		
+		/* indice do cursor:
 		Escala Vertical = 0
 		Escala Horizontal = 1
 		Nivel Trigger = 2
 		Borda Trigger = 3
+		Voltar = 4
 		*/
+		uint8_t indice_cursor = 0;
 	
 		// invocar funcoes para desenhar o fundo estatico de menu
-		while(1)
+		
+	while(1)
 		{
-			// 2. Le as variaveis de struc_config global e apresenta na tela
-			
-			// 3. Começa no estado NAVEGACAO:	
-
-			// DAQUI PARA BAIXO NAO CONFIE, meu cerebro cansou... vou dormir, amanhã revejo!!!
-			
-			// ESTADO: MENU-NAVEGAÇÃO
-			// Thread faz get no Flags_botões
-					// Ve se o botão foi setado
-							// Se sim, muda para o estado MENU-EDIÇÃO 
-							// Se não, verifica o JoiStick
-								// Se moveu para cima: vai para a opção de cima
-								// Se moveu para baixo: vai para a opção de baixo
-			
-			// ESTADO: MENU-NAVEGAÇÃO
-			// Ve
-			// Thread faz get no Flags_botões
-					// Ve se o botão foi setado
-							// Se sim, muda para o estado MENU-EDIÇÃO 
-							// Se não, verifica o JoiStick
-								// Se moveu para cima: vai para a opção de cima
-								// Se moveu para baixo: vai para a opção de baixo
-			
-			// ESTADO: MENU-EDIÇÃO
-			// Verifica o JoyStick
-			// Get na flag de eventos
-				// Se apertou, MENU-NAVEGAÇÃO
-			
+			// Le as variaveis de struc_config global e apresenta na tela
+				
+			if (estado_atual == MENU_NAVEGACAO)
+			{
+					ULONG flags_recebidas;
+				
+					UINT status_flags = tx_event_flags_get(&flags_botao, 
+                                                   (FLAG_BOTAO_1 | FLAG_BOTAO_2), 
+                                                   TX_OR_CLEAR, 
+                                                   &flags_recebidas, 
+                                                   5);// timeout de 5 ticks
+					if (status_flags == TX_SUCCESS)
+					{		// se for o botão 2 (ent é voltar na hora)
+							if(flags_recebidas & FLAG_BOTAO_2)
+							{
+									// limpa a tela
+									// avisa a flag plotagem e se suspende
+									tx_event_flags_set(&flags_botao, FLAG_RETOMAR_PLOTAGEM, TX_OR);
+									tx_thread_suspend(&thread_menu); 
+							}
+							else if (flags_recebidas & FLAG_BOTAO_1)
+							{
+									if (indice_cursor == 4)
+									{
+											// limpa a tela
+											// avisa a flag plotagem e se suspende
+											tx_event_flags_set(&flags_botao, FLAG_RETOMAR_PLOTAGEM, TX_OR);
+											tx_thread_suspend(&thread_menu);
+									}
+									else
+									{
+											estado_atual = MENU_EDICAO;
+									}		
+							}
+					}
+					else // se der timeout (não foi apertado botão)
+					{
+							uint32_t eixo_y = 2000; // <------------------------- VALOR FICTICIO, tenho que alterar dps que implementar a leitura do Joystick
+							
+							if (eixo_y > 3000) // esse valor me baseiei no que colocamos no lab 4a
+							{
+									if (indice_cursor == 0)
+									{
+											indice_cursor = 4;
+									}
+									else
+										indice_cursor--;
+							}
+							else if (eixo_y < 1000) // esse valor me baseiei no que colocamos no lab 4a
+							{
+									if (indice_cursor == 4)
+									{
+											indice_cursor = 0;
+									}
+									else
+										indice_cursor++;
+							}	
+					}
+			}
+			else if (estado_atual == MENU_EDICAO)
+			{
+					ULONG flags_recebidas = 0;
+				
+					UINT status_flags = tx_event_flags_get(&flags_botao,
+																											(FLAG_BOTAO_1), // isso quer dizer que nesse estado vamos olhar apenas para um dos botoes
+																											TX_OR_CLEAR,
+																											&flags_recebidas,
+																											5);// timeout de 5 ticks
+				
+					if (status_flags == TX_SUCCESS)
+            {
+                // Sai do modo de edição e volta para a navegação
+                estado_atual = MENU_NAVEGACAO;
+            }
+					
+					uint32_t eixo_x = 2000; // <------------------------- VALOR FICTICIO, tenho que alterar dps que implementar a leitura do Joystick
+					
+					if (eixo_x > 3000)
+					{
+							switch (indice_cursor)
+							{
+									case 0: // Escala Vertical
+											if (configuracao_global.escala_vertical < (VOLTS_MAX_OPTIONS - 1))
+													configuracao_global.escala_vertical++;
+											break;
+											
+									case 1: // Escala Horizontal
+											if (configuracao_global.escala_horizontal < (TIMEBASE_MAX_OPTIONS - 1))
+													configuracao_global.escala_horizontal++;
+											break;
+											
+									case 2: // Nivel Trigger
+											if (configuracao_global.nivel_trigger < 3.0f)
+													configuracao_global.nivel_trigger += 0.1f; // Incremento de 0.1V
+											break;
+											
+									case 3: // Borda Trigger
+											// Como é boolean/enum de 2 opções, direita garante Borda de Subida
+											configuracao_global.borda_trigger = BORDA_SUBIDA; 
+											break;
+							}
+					}
+					// se: <- (Esquerda) - Decrementa levando em conta os limites
+					else if (eixo_x < 1000)
+					{
+							switch (indice_cursor)
+							{
+									case 0: // Escala Vertical
+											if (configuracao_global.escala_vertical > 0)
+													configuracao_global.escala_vertical--;
+											break;
+											
+									case 1: // Escala Horizontal
+											if (configuracao_global.escala_horizontal > 0)
+													configuracao_global.escala_horizontal--;
+											break;
+											
+									case 2: // Nivel Trigger
+											if (configuracao_global.nivel_trigger > 0.0f) // Limite inferior (ex: 0V)
+													configuracao_global.nivel_trigger -= 0.1f;
+											break;
+											
+									case 3: // Borda Trigger
+											// Esquerda garante Borda de Descida
+											configuracao_global.borda_trigger = BORDA_DESCIDA; 
+											break;
+							}
+					}
+			}
 		}   
 }
 
